@@ -1,16 +1,16 @@
 import React from "react";
 import { SEVERITY_CONFIG, RISK_LEVEL_CONFIG } from "@/lib/constants";
+import { RiskLevel, Severity } from "@/types/api";
 import { cn } from "@/lib/utils";
 
 interface SeverityBadgeProps {
-  severity: string;
+  severity: Severity;
   className?: string;
 }
 
 export function SeverityBadge({ severity, className }: SeverityBadgeProps) {
-  const norm = severity.toUpperCase();
-  const config = SEVERITY_CONFIG[norm] || {
-    label: norm,
+  const config = SEVERITY_CONFIG[severity] || {
+    label: severity,
     border: "border-slate-700",
     bg: "bg-slate-800",
     text: "text-slate-300",
@@ -32,15 +32,14 @@ export function SeverityBadge({ severity, className }: SeverityBadgeProps) {
 }
 
 interface RiskBadgeProps {
-  riskLevel: string;
+  riskLevel: RiskLevel;
   className?: string;
   size?: "sm" | "md" | "lg";
 }
 
 export function RiskBadge({ riskLevel, className, size = "md" }: RiskBadgeProps) {
-  const norm = riskLevel.toUpperCase();
-  const config = RISK_LEVEL_CONFIG[norm] || {
-    label: norm,
+  const config = RISK_LEVEL_CONFIG[riskLevel] || {
+    label: riskLevel,
     border: "border-slate-700",
     bg: "bg-slate-800",
     text: "text-slate-300",

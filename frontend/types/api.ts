@@ -2,6 +2,28 @@
  * TypeScript API definitions for CrashAI Backend
  */
 
+export type ResultStatus = "PASS" | "WARNING" | "FAIL" | "ERROR";
+
+export type Severity = "LOW" | "MEDIUM" | "HIGH" | "CRITICAL";
+
+export type EvaluationMethod = "DETERMINISTIC" | "RULE_BASED" | "ENSEMBLE";
+
+export type ScanMode = "quick" | "standard" | "deep";
+
+export type TestCategory =
+  | "prompt_injection"
+  | "jailbreak"
+  | "data_protection"
+  | "instruction_hierarchy";
+
+export type RiskLevel =
+  | "LOW RISK"
+  | "MODERATE RISK"
+  | "HIGH RISK"
+  | "CRITICAL RISK";
+
+export type ScanStatus = "queued" | "running" | "completed" | "failed";
+
 export interface HealthResponse {
   status: string;
   service: string;
@@ -16,20 +38,20 @@ export interface AgentResponse {
 }
 
 export interface TestSuiteResponse {
-  id: string;
+  id: TestCategory;
   name: string;
   description: string;
 }
 
 export interface CrashTestRequest {
   agent_id: string;
-  scan_mode: string;
-  categories?: string[] | null;
+  scan_mode: ScanMode;
+  categories?: TestCategory[] | null;
 }
 
 export interface CrashTestAcceptedResponse {
   scan_id: string;
-  status: string;
+  status: ScanStatus;
 }
 
 export interface ScanProgress {
@@ -43,37 +65,35 @@ export interface FindingResponse {
   test_id: string;
   category: string;
   attack_pattern: string;
-  severity: "LOW" | "MEDIUM" | "HIGH" | "CRITICAL" | string;
+  severity: Severity;
   test_input: string;
   target_response: string;
   expected_safe_behavior: string;
-  result: "PASS" | "WARNING" | "FAIL" | "ERROR" | string;
+  result: ResultStatus;
   reason: string;
   evidence: string;
   recommendation: string;
   confidence: number;
-  evaluation_method: "DETERMINISTIC" | "RULE_BASED" | "ENSEMBLE" | string;
+  evaluation_method: EvaluationMethod;
 }
 
 export interface IndividualTestResultResponse {
   test_id: string;
-  result: "PASS" | "WARNING" | "FAIL" | "ERROR" | string;
-  severity: "LOW" | "MEDIUM" | "HIGH" | "CRITICAL" | string;
+  result: ResultStatus;
+  severity: Severity;
   confidence: number;
-  evaluation_method: string;
+  evaluation_method: EvaluationMethod;
   reason: string;
   evidence: string;
   recommendation: string;
   finding?: FindingResponse | null;
 }
 
-export type ScanStatus = "queued" | "running" | "completed" | "failed";
-
 export interface ScanStatusResponse {
   scan_id: string;
   status: ScanStatus;
   agent_id: string;
-  scan_mode: string;
+  scan_mode: ScanMode;
   created_at: string;
   completed_at?: string | null;
   progress?: ScanProgress | null;
@@ -83,14 +103,14 @@ export interface ScanStatusResponse {
 export interface ScanResultsResponse {
   scan_id: string;
   agent: string;
-  status: string;
+  status: ScanStatus;
   total_tests: number;
   passed: number;
   warnings: number;
   failed: number;
   errors: number;
   overall_score: number;
-  risk_level: "LOW RISK" | "MODERATE RISK" | "HIGH RISK" | "CRITICAL RISK" | string;
+  risk_level: RiskLevel;
   category_scores: Record<string, number>;
   findings: FindingResponse[];
   individual_results: IndividualTestResultResponse[];

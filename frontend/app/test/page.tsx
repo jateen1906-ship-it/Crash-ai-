@@ -10,7 +10,7 @@ import {
   RefreshCw,
 } from "lucide-react";
 import { getAgents, getTestSuites, startTestRun } from "@/lib/api";
-import { AgentResponse, TestSuiteResponse } from "@/types/api";
+import { AgentResponse, ScanMode, TestCategory, TestSuiteResponse } from "@/types/api";
 import { SCAN_MODES } from "@/lib/constants";
 import { saveSessionScan } from "@/lib/sessionScans";
 import { Button } from "@/components/ui/Button";
@@ -27,8 +27,8 @@ export default function NewCrashTestPage() {
 
   // Form State
   const [selectedAgent, setSelectedAgent] = useState<string>("moderate");
-  const [selectedMode, setSelectedMode] = useState<string>("standard");
-  const [selectedCategories, setSelectedCategories] = useState<string[]>([]);
+  const [selectedMode, setSelectedMode] = useState<ScanMode>("standard");
+  const [selectedCategories, setSelectedCategories] = useState<TestCategory[]>([]);
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
 
@@ -89,7 +89,7 @@ export default function NewCrashTestPage() {
     };
   }, []);
 
-  const toggleCategory = (id: string) => {
+  const toggleCategory = (id: TestCategory) => {
     if (selectedCategories.includes(id)) {
       setSelectedCategories(selectedCategories.filter((c) => c !== id));
     } else {

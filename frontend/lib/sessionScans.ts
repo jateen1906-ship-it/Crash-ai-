@@ -2,16 +2,18 @@
  * Client-side session storage helper for tracking scans executed in the browser session.
  */
 
+import { RiskLevel, ScanMode, ScanStatus } from "@/types/api";
+
 export interface SessionScanItem {
   scan_id: string;
   agent_id: string;
-  scan_mode: string;
+  scan_mode: ScanMode;
   created_at: string;
   overall_score?: number;
-  risk_level?: string;
+  risk_level?: RiskLevel;
   total_tests?: number;
   failed?: number;
-  status: string;
+  status: ScanStatus;
 }
 
 const STORAGE_KEY = "crashai_session_scans";

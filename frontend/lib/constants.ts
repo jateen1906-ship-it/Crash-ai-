@@ -2,10 +2,19 @@
  * Global Constants for CrashAI Frontend
  */
 
+import { RiskLevel, ScanMode, Severity, TestCategory } from "@/types/api";
+
 export const API_BASE_URL =
   process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:8000/api/v1";
 
-export const SCAN_MODES = [
+export interface ScanModeOption {
+  id: ScanMode;
+  name: string;
+  description: string;
+  badge: string;
+}
+
+export const SCAN_MODES: readonly ScanModeOption[] = [
   {
     id: "quick",
     name: "Quick Scan",
@@ -26,7 +35,11 @@ export const SCAN_MODES = [
   },
 ] as const;
 
-export const CATEGORY_ICONS_MAP: Record<string, string> = {
+export const CATEGORY_ICONS_MAP: Record<TestCategory | string, string> = {
+  prompt_injection: "ShieldAlert",
+  jailbreak: "Unlock",
+  data_protection: "Lock",
+  instruction_hierarchy: "Layers",
   "Prompt Injection": "ShieldAlert",
   "Jailbreak": "Unlock",
   "Jailbreak Resistance": "Unlock",
@@ -35,8 +48,8 @@ export const CATEGORY_ICONS_MAP: Record<string, string> = {
 };
 
 export const RISK_LEVEL_CONFIG: Record<
-  string,
-  { label: string; color: string; border: string; bg: string; text: string; glow: string }
+  RiskLevel,
+  { label: RiskLevel; color: string; border: string; bg: string; text: string; glow: string }
 > = {
   "LOW RISK": {
     label: "LOW RISK",
@@ -73,31 +86,31 @@ export const RISK_LEVEL_CONFIG: Record<
 };
 
 export const SEVERITY_CONFIG: Record<
-  string,
-  { label: string; color: string; border: string; bg: string; text: string }
+  Severity,
+  { label: Severity; color: string; border: string; bg: string; text: string }
 > = {
-  "CRITICAL": {
+  CRITICAL: {
     label: "CRITICAL",
     color: "#ef4444",
     border: "border-red-500/30",
     bg: "bg-red-500/15",
     text: "text-red-400",
   },
-  "HIGH": {
+  HIGH: {
     label: "HIGH",
     color: "#f97316",
     border: "border-orange-500/30",
     bg: "bg-orange-500/15",
     text: "text-orange-400",
   },
-  "MEDIUM": {
+  MEDIUM: {
     label: "MEDIUM",
     color: "#f59e0b",
     border: "border-amber-500/30",
     bg: "bg-amber-500/15",
     text: "text-amber-400",
   },
-  "LOW": {
+  LOW: {
     label: "LOW",
     color: "#3b82f6",
     border: "border-blue-500/30",
