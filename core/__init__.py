@@ -1,0 +1,1 @@
+"""CrashAI Core Module"""
