@@ -3,7 +3,7 @@
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Shield, Activity, Terminal, LayoutDashboard, ExternalLink, Zap } from "lucide-react";
+import { Shield, Terminal, LayoutDashboard, ExternalLink, Zap } from "lucide-react";
 import { getHealth } from "@/lib/api";
 import { cn } from "@/lib/utils";
 

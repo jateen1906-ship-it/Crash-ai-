@@ -3,14 +3,8 @@
 import React, { useEffect, useState, use } from "react";
 import { useRouter } from "next/navigation";
 import {
-  Activity,
-  Zap,
-  CheckCircle2,
-  AlertTriangle,
   XCircle,
-  Clock,
   ArrowRight,
-  Shield,
   RefreshCw,
   Cpu,
 } from "lucide-react";
@@ -64,7 +58,10 @@ export default function LiveTestPage({ params }: { params: Promise<{ scanId: str
         pollTimeout = setTimeout(poll, 600);
       } catch (err: unknown) {
         if (isCancelled) return;
-        const msg = err instanceof Error ? err.message : "Failed to fetch scan status.";
+        const msg =
+          err instanceof Error
+            ? err.message
+            : "Scan not found. The backend may have been restarted and temporary scan state was cleared.";
         setError(msg);
       }
     }
@@ -100,12 +97,15 @@ export default function LiveTestPage({ params }: { params: Promise<{ scanId: str
       {error ? (
         <Card className="p-8 text-center space-y-4 border-red-500/30 bg-red-500/10">
           <XCircle className="h-10 w-10 text-red-400 mx-auto" />
-          <h2 className="text-lg font-bold font-mono text-slate-100">Scan Failed</h2>
-          <p className="text-xs text-slate-300 max-w-md mx-auto">{error}</p>
+          <h2 className="text-lg font-bold font-mono text-slate-100">Scan Notice</h2>
+          <p className="text-xs text-slate-300 max-w-md mx-auto leading-relaxed">{error}</p>
           <div className="flex justify-center gap-3 pt-4">
             <Button onClick={() => router.push("/test")} variant="primary" size="sm">
               <RefreshCw className="h-4 w-4 mr-2" />
               Configure New Test
+            </Button>
+            <Button onClick={() => router.push("/dashboard")} variant="outline" size="sm">
+              Go to Dashboard
             </Button>
           </div>
         </Card>

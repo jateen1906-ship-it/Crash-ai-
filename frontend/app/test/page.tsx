@@ -4,13 +4,9 @@ import React, { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
   Zap,
-  Shield,
-  Layers,
   Cpu,
   CheckCircle2,
   AlertCircle,
-  Sparkles,
-  ArrowRight,
   RefreshCw,
 } from "lucide-react";
 import { getAgents, getTestSuites, startTestRun } from "@/lib/api";
@@ -18,7 +14,6 @@ import { AgentResponse, TestSuiteResponse } from "@/types/api";
 import { SCAN_MODES } from "@/lib/constants";
 import { saveSessionScan } from "@/lib/sessionScans";
 import { Button } from "@/components/ui/Button";
-import { Card } from "@/components/ui/Card";
 import { Badge } from "@/components/ui/Badge";
 import { Skeleton } from "@/components/ui/Progress";
 
@@ -45,13 +40,15 @@ export default function NewCrashTestPage() {
       const [agentsData, suitesData] = await Promise.all([getAgents(), getTestSuites()]);
       setAgents(agentsData);
       setTestSuites(suitesData);
-      // Default to selecting all suites
       setSelectedCategories(suitesData.map((s) => s.id));
-      if (agentsData.length > 0 && !selectedAgent) {
-        setSelectedAgent(agentsData[0].id);
+      if (agentsData.length > 0) {
+        setSelectedAgent((prev) => prev || agentsData[0].id);
       }
     } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : "Failed to connect to CrashAI API.";
+      const msg =
+        err instanceof Error
+          ? err.message
+          : "CrashAI backend is unavailable. Please verify the backend server is running.";
       setConfigError(msg);
     } finally {
       setLoadingConfig(false);
@@ -59,7 +56,37 @@ export default function NewCrashTestPage() {
   };
 
   useEffect(() => {
-    fetchConfig();
+    let isCancelled = false;
+
+    async function loadData() {
+      try {
+        const [agentsData, suitesData] = await Promise.all([getAgents(), getTestSuites()]);
+        if (isCancelled) return;
+        setAgents(agentsData);
+        setTestSuites(suitesData);
+        setSelectedCategories(suitesData.map((s) => s.id));
+        if (agentsData.length > 0) {
+          setSelectedAgent(agentsData[0].id);
+        }
+      } catch (err: unknown) {
+        if (isCancelled) return;
+        const msg =
+          err instanceof Error
+            ? err.message
+            : "CrashAI backend is unavailable. Please verify the backend server is running.";
+        setConfigError(msg);
+      } finally {
+        if (!isCancelled) {
+          setLoadingConfig(false);
+        }
+      }
+    }
+
+    loadData();
+
+    return () => {
+      isCancelled = true;
+    };
   }, []);
 
   const toggleCategory = (id: string) => {

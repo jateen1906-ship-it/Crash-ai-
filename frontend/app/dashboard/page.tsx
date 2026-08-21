@@ -6,12 +6,10 @@ import {
   Activity,
   Zap,
   ShieldCheck,
-  AlertTriangle,
+  XCircle,
   Clock,
   ArrowRight,
-  RefreshCw,
   Cpu,
-  Layers,
 } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
@@ -25,8 +23,16 @@ export default function DashboardPage() {
   const [mounted, setMounted] = useState(false);
 
   useEffect(() => {
-    setScans(getSessionScans());
-    setMounted(true);
+    let isCancelled = false;
+    Promise.resolve().then(() => {
+      if (!isCancelled) {
+        setScans(getSessionScans());
+        setMounted(true);
+      }
+    });
+    return () => {
+      isCancelled = true;
+    };
   }, []);
 
   const totalScans = scans.length;
@@ -86,10 +92,10 @@ export default function DashboardPage() {
 
         <Card className="p-5 flex items-center space-x-4 border-slate-800">
           <div className="p-3 rounded-xl bg-red-500/10 border border-red-500/20 text-red-400">
-            <AlertTriangle className="h-6 w-6" />
+            <XCircle className="h-6 w-6" />
           </div>
           <div>
-            <div className="text-xs font-mono uppercase text-slate-400">Vulnerabilities Found</div>
+            <div className="text-xs font-mono uppercase text-slate-400">Failed Tests</div>
             <div className="text-2xl font-bold font-mono text-slate-100 mt-0.5">{totalFailedTests}</div>
           </div>
         </Card>

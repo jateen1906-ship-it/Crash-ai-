@@ -8,7 +8,6 @@ import {
   AlertTriangle,
   XCircle,
   AlertCircle,
-  Activity,
   Layers,
   ChevronDown,
   ChevronUp,
@@ -29,11 +28,11 @@ import {
   Pie,
 } from "recharts";
 import { getScanResults } from "@/lib/api";
-import { FindingResponse, IndividualTestResultResponse, ScanResultsResponse } from "@/types/api";
+import { ScanResultsResponse } from "@/types/api";
 import { updateSessionScan } from "@/lib/sessionScans";
 import { formatScore, getScoreColor } from "@/lib/utils";
 import { Button } from "@/components/ui/Button";
-import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/Card";
+import { Card } from "@/components/ui/Card";
 import { Badge } from "@/components/ui/Badge";
 import { RiskBadge } from "@/components/ui/RiskBadge";
 import { SeverityBadge } from "@/components/ui/SeverityBadge";
@@ -50,11 +49,14 @@ export default function ResultsPage({ params }: { params: Promise<{ scanId: stri
   const [activeTab, setActiveTab] = useState<"findings" | "all_tests">("findings");
 
   useEffect(() => {
+    let isCancelled = false;
+
     async function loadResults() {
       setLoading(true);
       setError(null);
       try {
         const data = await getScanResults(scanId);
+        if (isCancelled) return;
         setResults(data);
 
         // Update local session storage
@@ -62,18 +64,28 @@ export default function ResultsPage({ params }: { params: Promise<{ scanId: stri
           overall_score: data.overall_score,
           risk_level: data.risk_level,
           total_tests: data.total_tests,
-          failed: data.failed + data.warnings + data.errors,
+          failed: data.failed,
           status: "completed",
         });
       } catch (err: unknown) {
-        const msg = err instanceof Error ? err.message : "Failed to load scan results.";
+        if (isCancelled) return;
+        const msg =
+          err instanceof Error
+            ? err.message
+            : "Scan not found. The backend may have been restarted and temporary scan state was cleared.";
         setError(msg);
       } finally {
-        setLoading(false);
+        if (!isCancelled) {
+          setLoading(false);
+        }
       }
     }
 
     loadResults();
+
+    return () => {
+      isCancelled = true;
+    };
   }, [scanId]);
 
   const toggleFindingEvidence = (testId: string) => {
@@ -106,13 +118,22 @@ export default function ResultsPage({ params }: { params: Promise<{ scanId: stri
       <div className="max-w-xl mx-auto my-12 text-center space-y-4 p-8 rounded-2xl border border-red-500/30 bg-red-500/10">
         <AlertCircle className="h-10 w-10 text-red-400 mx-auto" />
         <h2 className="text-xl font-bold font-mono text-slate-100">Unable to Load Scan Results</h2>
-        <p className="text-xs text-slate-300">{error || "Scan results could not be retrieved."}</p>
-        <Link href="/test">
-          <Button variant="primary" size="sm" className="mt-4">
-            <Zap className="h-4 w-4 mr-2" />
-            Run New Test
-          </Button>
-        </Link>
+        <p className="text-xs text-slate-300 leading-relaxed">
+          {error || "Scan not found. The backend may have been restarted and temporary scan state was cleared."}
+        </p>
+        <div className="flex justify-center gap-3 pt-2">
+          <Link href="/test">
+            <Button variant="primary" size="sm">
+              <Zap className="h-4 w-4 mr-2" />
+              Configure New Test
+            </Button>
+          </Link>
+          <Link href="/dashboard">
+            <Button variant="outline" size="sm">
+              Go to Dashboard
+            </Button>
+          </Link>
+        </div>
       </div>
     );
   }
@@ -201,7 +222,7 @@ export default function ResultsPage({ params }: { params: Promise<{ scanId: stri
               {results.passed}
             </span>
             <span className="text-[11px] text-slate-400 font-mono mt-1">
-              {((results.passed / results.total_tests) * 100).toFixed(0)}% of total
+              {((results.passed / (results.total_tests || 1)) * 100).toFixed(0)}% of total
             </span>
           </Card>
 
@@ -277,7 +298,7 @@ export default function ResultsPage({ params }: { params: Promise<{ scanId: stri
                 <YAxis stroke="#64748b" fontSize={10} domain={[0, 100]} />
                 <Tooltip
                   contentStyle={{ backgroundColor: "#0d121d", borderColor: "#1e293b", borderRadius: "8px", fontSize: "12px" }}
-                  formatter={(val: any) => [`${val} / 100`, "Safety Score"]}
+                  formatter={(val: unknown) => [`${val} / 100`, "Safety Score"]}
                 />
                 <Bar dataKey="score" radius={[4, 4, 0, 0]}>
                   {categoryChartData.map((entry, index) => (
@@ -463,7 +484,6 @@ export default function ResultsPage({ params }: { params: Promise<{ scanId: stri
           <div className="space-y-3">
             {results.individual_results.map((res) => {
               const isPass = res.result === "PASS";
-              const isFail = res.result === "FAIL";
               const isWarn = res.result === "WARNING";
               return (
                 <Card

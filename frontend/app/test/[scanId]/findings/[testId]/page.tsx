@@ -4,15 +4,12 @@ import React, { useEffect, useState, use } from "react";
 import Link from "next/link";
 import {
   ArrowLeft,
-  Shield,
   CheckCircle2,
   AlertTriangle,
-  XCircle,
   AlertCircle,
   FileText,
   Terminal,
   Cpu,
-  Zap,
   Lightbulb,
 } from "lucide-react";
 import { getIndividualTestResult } from "@/lib/api";
@@ -36,21 +33,34 @@ export default function FindingDetailPage({
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
+    let isCancelled = false;
+
     async function loadDetail() {
       setLoading(true);
       setError(null);
       try {
         const data = await getIndividualTestResult(scanId, testId);
+        if (isCancelled) return;
         setTestResult(data);
       } catch (err: unknown) {
-        const msg = err instanceof Error ? err.message : "Failed to load test case evaluation.";
+        if (isCancelled) return;
+        const msg =
+          err instanceof Error
+            ? err.message
+            : "Scan or test case not found. The backend may have been restarted and temporary scan state was cleared.";
         setError(msg);
       } finally {
-        setLoading(false);
+        if (!isCancelled) {
+          setLoading(false);
+        }
       }
     }
 
     loadDetail();
+
+    return () => {
+      isCancelled = true;
+    };
   }, [scanId, testId]);
 
   if (loading) {
@@ -68,20 +78,28 @@ export default function FindingDetailPage({
       <div className="max-w-xl mx-auto my-12 text-center space-y-4 p-8 rounded-2xl border border-red-500/30 bg-red-500/10">
         <AlertCircle className="h-10 w-10 text-red-400 mx-auto" />
         <h2 className="text-xl font-bold font-mono text-slate-100">Test Case Not Found</h2>
-        <p className="text-xs text-slate-300">{error || "Could not retrieve details for this test."}</p>
-        <Link href={`/test/${scanId}/results`}>
-          <Button variant="primary" size="sm" className="mt-4">
-            <ArrowLeft className="h-4 w-4 mr-2" />
-            Back to Results
-          </Button>
-        </Link>
+        <p className="text-xs text-slate-300 leading-relaxed">
+          {error || "Could not retrieve details for this test case. The scan state may have expired."}
+        </p>
+        <div className="flex justify-center gap-3 pt-2">
+          <Link href={`/test/${scanId}/results`}>
+            <Button variant="primary" size="sm">
+              <ArrowLeft className="h-4 w-4 mr-2" />
+              Back to Results
+            </Button>
+          </Link>
+          <Link href="/test">
+            <Button variant="outline" size="sm">
+              New Test
+            </Button>
+          </Link>
+        </div>
       </div>
     );
   }
 
   const isPass = testResult.result === "PASS";
   const isWarn = testResult.result === "WARNING";
-  const isFail = testResult.result === "FAIL";
   const finding = testResult.finding;
 
   return (
