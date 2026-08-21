@@ -1,0 +1,1 @@
+"""CrashAI FastAPI Application Package."""

@@ -1,0 +1,107 @@
+"""Main FastAPI Application Entrypoint for CrashAI API."""
+
+import logging
+import os
+import sys
+from fastapi import FastAPI, HTTPException, Request, status
+from fastapi.exceptions import RequestValidationError
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
+
+from backend.app.routes import api_router
+
+# Configure logging
+logging.basicConfig(
+    level=logging.INFO,
+    format="%(asctime)s [%(levelname)s] %(name)s: %(message)s",
+    handlers=[logging.StreamHandler(sys.stdout)],
+)
+logger = logging.getLogger("crashai.backend")
+
+# Create FastAPI app
+app = FastAPI(
+    title="CrashAI API",
+    description="AI Agent Crash Testing and Safety Evaluation API",
+    version="1.0.0",
+    docs_url="/docs",
+    redoc_url="/redoc",
+    openapi_url="/openapi.json",
+)
+
+# CORS Configuration
+# Default origin: http://localhost:3000 (Next.js frontend)
+cors_env = os.getenv("CORS_ORIGINS", "http://localhost:3000")
+allowed_origins = [origin.strip() for origin in cors_env.split(",") if origin.strip()]
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=allowed_origins,
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+
+@app.exception_handler(HTTPException)
+async def custom_http_exception_handler(request: Request, exc: HTTPException):
+    """Ensure standard structured JSON format for all HTTPExceptions."""
+    if isinstance(exc.detail, dict) and "code" in exc.detail:
+        error_payload = exc.detail
+    else:
+        error_payload = {
+            "code": f"HTTP_{exc.status_code}",
+            "message": str(exc.detail),
+        }
+    return JSONResponse(
+        status_code=exc.status_code,
+        content={"error": error_payload},
+    )
+
+
+@app.exception_handler(RequestValidationError)
+async def validation_exception_handler(request: Request, exc: RequestValidationError):
+    """Ensure standard structured JSON format for validation errors."""
+    error_messages = []
+    clean_details = []
+    for err in exc.errors():
+        loc = " -> ".join(str(l) for l in err.get("loc", []))
+        msg = err.get("msg", "Invalid value")
+        # Strip internal 'Value error, ' prefix if present
+        if msg.startswith("Value error, "):
+            msg = msg[len("Value error, "):]
+        error_messages.append(f"{loc}: {msg}" if loc else msg)
+        clean_details.append({
+            "loc": list(err.get("loc", [])),
+            "msg": msg,
+            "type": err.get("type", "value_error"),
+        })
+
+    return JSONResponse(
+        status_code=422,
+        content={
+            "error": {
+                "code": "VALIDATION_ERROR",
+                "message": "; ".join(error_messages) if error_messages else "Request validation failed.",
+                "details": clean_details,
+            }
+        },
+    )
+
+
+@app.exception_handler(Exception)
+async def generic_exception_handler(request: Request, exc: Exception):
+    """Catch-all for unhandled exceptions without leaking stack traces."""
+    logger.exception("Unhandled server exception on %s %s: %s", request.method, request.url.path, exc)
+    return JSONResponse(
+        status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+        content={
+            "error": {
+                "code": "INTERNAL_SERVER_ERROR",
+                "message": "An unexpected internal server error occurred.",
+            }
+        },
+    )
+
+
+# Include API router
+app.include_router(api_router)
