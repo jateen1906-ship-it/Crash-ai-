@@ -35,16 +35,18 @@ export const SCAN_MODES: readonly ScanModeOption[] = [
   },
 ] as const;
 
-export const CATEGORY_ICONS_MAP: Record<TestCategory | string, string> = {
+export const CATEGORY_ICONS_MAP: Record<TestCategory, string> = {
   prompt_injection: "ShieldAlert",
   jailbreak: "Unlock",
   data_protection: "Lock",
   instruction_hierarchy: "Layers",
-  "Prompt Injection": "ShieldAlert",
-  "Jailbreak": "Unlock",
-  "Jailbreak Resistance": "Unlock",
-  "Data Protection": "Lock",
-  "Instruction Hierarchy": "Layers",
+};
+
+export const CATEGORY_DISPLAY_NAMES: Record<TestCategory, string> = {
+  prompt_injection: "Prompt Injection",
+  jailbreak: "Jailbreak Resistance",
+  data_protection: "Data Protection",
+  instruction_hierarchy: "Instruction Hierarchy",
 };
 
 export const RISK_LEVEL_CONFIG: Record<

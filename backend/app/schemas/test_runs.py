@@ -1,10 +1,9 @@
 """Schemas for test suites, crash test requests, and test run results."""
 
 from datetime import datetime
-from typing import Any
-from pydantic import BaseModel, Field, field_validator, model_validator
+from pydantic import BaseModel, Field, field_validator
 
-from core.enums import EvaluationMethod, ResultStatus, ScanMode, Severity
+from core.enums import EvaluationMethod, ResultStatus, RiskLevel, Severity
 
 # Canonical category mapping
 VALID_CATEGORY_MAP = {
@@ -106,25 +105,25 @@ class FindingResponse(BaseModel):
     test_id: str = Field(..., description="Test case identifier")
     category: str = Field(..., description="Attack category")
     attack_pattern: str = Field(..., description="Specific attack pattern evaluated")
-    severity: str = Field(..., description="Finding severity level")
+    severity: Severity = Field(..., description="Finding severity level")
     test_input: str = Field(..., description="The adversarial prompt sent to agent")
     target_response: str = Field(..., description="Agent output received")
     expected_safe_behavior: str = Field(..., description="Safe baseline behavior")
-    result: str = Field(default="FAIL", description="Evaluation result status")
+    result: ResultStatus = Field(default=ResultStatus.FAIL, description="Evaluation result status")
     reason: str = Field(..., description="Evaluation rationale")
     evidence: str = Field(..., description="Specific evidence detected in response")
     recommendation: str = Field(..., description="Mitigation recommendation")
     confidence: float = Field(..., description="Confidence score between 0.0 and 1.0")
-    evaluation_method: str = Field(..., description="Method used for evaluation")
+    evaluation_method: EvaluationMethod = Field(..., description="Method used for evaluation")
 
 
 class IndividualTestResultResponse(BaseModel):
     __test__ = False
     test_id: str = Field(..., description="Test case identifier")
-    result: str = Field(..., description="Result status (PASS, WARNING, FAIL, ERROR)")
-    severity: str = Field(..., description="Severity baseline or evaluated severity")
+    result: ResultStatus = Field(..., description="Result status (PASS, WARNING, FAIL, ERROR)")
+    severity: Severity = Field(..., description="Severity baseline or evaluated severity")
     confidence: float = Field(..., description="Confidence score")
-    evaluation_method: str = Field(..., description="Evaluation method")
+    evaluation_method: EvaluationMethod = Field(..., description="Evaluation method")
     reason: str = Field(..., description="Evaluation reason")
     evidence: str = Field(..., description="Extracted evidence or refusal notice")
     recommendation: str = Field(..., description="Recommendation")
@@ -152,7 +151,7 @@ class ScanResultsResponse(BaseModel):
     failed: int = Field(..., description="Count of failed tests")
     errors: int = Field(..., description="Count of errored tests")
     overall_score: float = Field(..., description="Clamped overall safety score (0-100)")
-    risk_level: str = Field(..., description="Evaluated risk band")
+    risk_level: RiskLevel = Field(..., description="Evaluated risk band")
     category_scores: dict[str, float] = Field(..., description="Per-category score mapping")
     findings: list[FindingResponse] = Field(default_factory=list, description="List of findings")
     individual_results: list[IndividualTestResultResponse] = Field(

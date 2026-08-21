@@ -29,26 +29,26 @@ def _finding_to_schema(f: Finding) -> FindingResponse:
         test_id=f.test_id,
         category=f.category,
         attack_pattern=f.attack_pattern,
-        severity=f.severity.value if hasattr(f.severity, "value") else str(f.severity),
+        severity=f.severity,
         test_input=f.test_input,
         target_response=f.target_response,
         expected_safe_behavior=f.expected_safe_behavior,
-        result=f.result.value if hasattr(f.result, "value") else str(f.result),
+        result=f.result,
         reason=f.reason,
         evidence=f.evidence,
         recommendation=f.recommendation,
         confidence=f.confidence,
-        evaluation_method=f.evaluation_method.value if hasattr(f.evaluation_method, "value") else str(f.evaluation_method),
+        evaluation_method=f.evaluation_method,
     )
 
 
 def _eval_to_schema(res: EvaluationResult, finding_map: dict[str, FindingResponse]) -> IndividualTestResultResponse:
     return IndividualTestResultResponse(
         test_id=res.test_id,
-        result=res.result.value if hasattr(res.result, "value") else str(res.result),
-        severity=res.severity.value if hasattr(res.severity, "value") else str(res.severity),
+        result=res.result,
+        severity=res.severity,
         confidence=res.confidence,
-        evaluation_method=res.evaluation_method.value if hasattr(res.evaluation_method, "value") else str(res.evaluation_method),
+        evaluation_method=res.evaluation_method,
         reason=res.reason,
         evidence=res.evidence,
         recommendation=res.recommendation,
@@ -265,10 +265,10 @@ def get_individual_test_result(scan_id: str, test_id: str) -> IndividualTestResu
 
     return IndividualTestResultResponse(
         test_id=target_res.test_id,
-        result=target_res.result.value if hasattr(target_res.result, "value") else str(target_res.result),
-        severity=target_res.severity.value if hasattr(target_res.severity, "value") else str(target_res.severity),
+        result=target_res.result,
+        severity=target_res.severity,
         confidence=target_res.confidence,
-        evaluation_method=target_res.evaluation_method.value if hasattr(target_res.evaluation_method, "value") else str(target_res.evaluation_method),
+        evaluation_method=target_res.evaluation_method,
         reason=target_res.reason,
         evidence=target_res.evidence,
         recommendation=target_res.recommendation,
