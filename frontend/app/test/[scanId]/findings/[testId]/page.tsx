@@ -137,7 +137,9 @@ export default function FindingDetailPage({
           </div>
 
           <div className="flex items-center gap-2 font-mono text-xs">
-            <Badge variant="secondary">{testResult.evaluation_method}</Badge>
+            <Badge variant={testResult.evaluation_method === "GEMINI_SEMANTIC" ? "purple" : "secondary"}>
+              {testResult.evaluation_method}
+            </Badge>
             <Badge variant="cyan">{(testResult.confidence * 100).toFixed(0)}% Confidence</Badge>
           </div>
         </div>

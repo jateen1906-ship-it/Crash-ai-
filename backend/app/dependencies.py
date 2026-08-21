@@ -9,8 +9,10 @@ from agents.base import BaseAgent
 from agents.demo_agent import DemoAgent
 from core.enums import ScanMode
 from core.models import EvaluationResult, TargetResponse, TestCase, TestRunResult
+from evaluators.ensemble import EnsembleEvaluator
 from services.orchestrator import TestOrchestrator
 from backend.app.schemas.test_runs import ScanProgressResponse
+from backend.app.services.gemini import GeminiClient, GeminiJudge, GeminiTestGenerator
 
 logger = logging.getLogger("crashai.backend")
 
@@ -100,7 +102,17 @@ def execute_scan_task(scan_id: str) -> None:
 
     try:
         agent = get_demo_agent(state.agent_id)
-        orchestrator = TestOrchestrator()
+        
+        # Initialize Gemini intelligence layer if enabled
+        gemini_client = GeminiClient()
+        gemini_generator = GeminiTestGenerator(client=gemini_client) if gemini_client.is_available else None
+        gemini_judge = GeminiJudge(client=gemini_client) if gemini_client.is_available else None
+        evaluator = EnsembleEvaluator(gemini_judge=gemini_judge)
+
+        orchestrator = TestOrchestrator(
+            evaluator=evaluator,
+            gemini_generator=gemini_generator,
+        )
         
         # Determine scan mode enum
         mode_enum = ScanMode[state.scan_mode.upper()]
@@ -146,11 +158,12 @@ def execute_scan_task(scan_id: str) -> None:
             state.progress.completed = total_tests
 
         logger.info(
-            "Scan %s completed successfully. Overall score: %.1f, Risk: %s, Findings: %d",
+            "Scan %s completed successfully. Overall score: %.1f, Risk: %s, Findings: %d, Generated: %d",
             scan_id,
             run_result.overall_score,
             run_result.risk_level,
             len(run_result.findings),
+            run_result.generated_tests,
         )
 
     except Exception as exc:

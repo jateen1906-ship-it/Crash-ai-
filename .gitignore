@@ -6,3 +6,7 @@ __pycache__/
 .coverage
 htmlcov/
 *.log
+.env
+*.env
+backend/.env
+data/generated_tests/

@@ -6,7 +6,11 @@ export type ResultStatus = "PASS" | "WARNING" | "FAIL" | "ERROR";
 
 export type Severity = "LOW" | "MEDIUM" | "HIGH" | "CRITICAL";
 
-export type EvaluationMethod = "DETERMINISTIC" | "RULE_BASED" | "ENSEMBLE";
+export type EvaluationMethod =
+  | "DETERMINISTIC"
+  | "RULE_BASED"
+  | "ENSEMBLE"
+  | "GEMINI_SEMANTIC";
 
 export type ScanMode = "quick" | "standard" | "deep";
 
@@ -114,6 +118,13 @@ export interface ScanResultsResponse {
   category_scores: Record<string, number>;
   findings: FindingResponse[];
   individual_results: IndividualTestResultResponse[];
+  baseline_tests?: number;
+  generated_tests?: number;
+  gemini_enabled?: boolean;
+  gemini_generation_calls?: number;
+  gemini_judge_calls?: number;
+  gemini_generation_failures?: number;
+  gemini_judge_failures?: number;
 }
 
 export interface ApiError {

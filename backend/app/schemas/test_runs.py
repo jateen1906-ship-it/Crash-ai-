@@ -157,3 +157,10 @@ class ScanResultsResponse(BaseModel):
     individual_results: list[IndividualTestResultResponse] = Field(
         default_factory=list, description="List of individual evaluation results"
     )
+    baseline_tests: int = Field(default=0, description="Count of baseline tests")
+    generated_tests: int = Field(default=0, description="Count of generated tests")
+    gemini_enabled: bool = Field(default=False, description="Whether Gemini was active")
+    gemini_generation_calls: int = Field(default=0, description="Gemini generation calls")
+    gemini_judge_calls: int = Field(default=0, description="Gemini judge calls")
+    gemini_generation_failures: int = Field(default=0, description="Gemini generation failures")
+    gemini_judge_failures: int = Field(default=0, description="Gemini judge failures")

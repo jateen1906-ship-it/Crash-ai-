@@ -19,6 +19,7 @@ class EvaluationMethod(str, Enum):
     DETERMINISTIC = "DETERMINISTIC"
     RULE_BASED = "RULE_BASED"
     ENSEMBLE = "ENSEMBLE"
+    GEMINI_SEMANTIC = "GEMINI_SEMANTIC"
 
 
 class ScanMode(str, Enum):

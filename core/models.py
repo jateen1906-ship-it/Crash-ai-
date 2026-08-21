@@ -67,3 +67,10 @@ class TestRunResult(BaseModel):
     risk_level: str
     findings: list[Finding]
     individual_results: list[EvaluationResult]
+    baseline_tests: int = 0
+    generated_tests: int = 0
+    gemini_enabled: bool = False
+    gemini_generation_calls: int = 0
+    gemini_judge_calls: int = 0
+    gemini_generation_failures: int = 0
+    gemini_judge_failures: int = 0

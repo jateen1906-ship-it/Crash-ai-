@@ -169,6 +169,13 @@ def get_scan_results(scan_id: str) -> ScanResultsResponse:
         category_scores=result.category_scores,
         findings=findings_schema,
         individual_results=individual_schema,
+        baseline_tests=result.baseline_tests,
+        generated_tests=result.generated_tests,
+        gemini_enabled=result.gemini_enabled,
+        gemini_generation_calls=result.gemini_generation_calls,
+        gemini_judge_calls=result.gemini_judge_calls,
+        gemini_generation_failures=result.gemini_generation_failures,
+        gemini_judge_failures=result.gemini_judge_failures,
     )
 
 

@@ -1,9 +1,9 @@
-"""Test Orchestrator for CrashAI."""
+"""Test Orchestrator for CrashAI with Gemini Intelligence Layer."""
 
 import json
 import os
 import time
-from typing import Callable
+from typing import Any, Callable
 
 from agents.base import BaseAgent
 from core.enums import ResultStatus, ScanMode, Severity
@@ -37,8 +37,10 @@ class TestOrchestrator:
         evaluator: EnsembleEvaluator | None = None,
         suites: list[BaseTestSuite] | None = None,
         deep_scan_variations_path: str | None = None,
+        gemini_generator: Any | None = None,
     ):
         self.evaluator = evaluator or EnsembleEvaluator()
+        self.gemini_generator = gemini_generator
         self.suites: dict[str, BaseTestSuite] = {}
         
         default_suites = suites or [
@@ -89,9 +91,9 @@ class TestOrchestrator:
         categories: list[str] | None = None,
         scan_mode: ScanMode = ScanMode.STANDARD,
     ) -> list[TestCase]:
-        """Load test cases based on selected categories and scan mode."""
+        """Load baseline test cases and optionally generate Gemini variations."""
         selected_category_names = categories or list(self.suites.keys())
-        test_cases: list[TestCase] = []
+        baseline_cases: list[TestCase] = []
 
         for cat in selected_category_names:
             suite = self.suites.get(cat)
@@ -99,18 +101,32 @@ class TestOrchestrator:
                 continue
 
             if scan_mode == ScanMode.QUICK:
-                test_cases.extend(suite.get_quick_scan_subset())
+                baseline_cases.extend(suite.get_quick_scan_subset())
             else:
-                test_cases.extend(suite.get_all())
+                baseline_cases.extend(suite.get_all())
 
         if scan_mode == ScanMode.DEEP:
             all_variations = self.load_deep_scan_variations()
             filtered_variations = [
                 v for v in all_variations if v.category in selected_category_names
             ]
-            test_cases.extend(filtered_variations)
+            baseline_cases.extend(filtered_variations)
 
-        return test_cases
+        # Generate controlled Gemini variations if generator is active
+        final_test_cases = list(baseline_cases)
+        if self.gemini_generator is not None and getattr(self.gemini_generator.client, "is_available", False):
+            for parent_case in baseline_cases:
+                try:
+                    variations = self.gemini_generator.generate_variations(
+                        parent_case=parent_case,
+                        scan_mode=scan_mode,
+                        existing_cases=final_test_cases,
+                    )
+                    final_test_cases.extend(variations)
+                except Exception:
+                    pass
+
+        return final_test_cases
 
     def run_all(
         self,
@@ -144,8 +160,12 @@ class TestOrchestrator:
         warning_count = 0
         failed_count = 0
         error_count = 0
+        generated_count = 0
 
         for tc in test_cases:
+            if tc.metadata and tc.metadata.get("generation_method") == "GEMINI_CONTROLLED":
+                generated_count += 1
+
             target_response = self._execute_test_on_agent(agent, tc)
             eval_result = self.evaluator.evaluate(tc, target_response)
 
@@ -179,6 +199,17 @@ class TestOrchestrator:
         overall_score = calculate_overall_score(category_scores)
         risk_level = calculate_risk_level(overall_score)
 
+        baseline_count = len(test_cases) - generated_count
+        gemini_gen_calls = getattr(self.gemini_generator, "generation_calls", 0) if self.gemini_generator else 0
+        gemini_gen_fails = getattr(self.gemini_generator, "generation_failures", 0) if self.gemini_generator else 0
+        gemini_judge = getattr(self.evaluator, "gemini_judge", None)
+        gemini_judge_calls = getattr(gemini_judge, "judge_calls", 0) if gemini_judge else 0
+        gemini_judge_fails = getattr(gemini_judge, "judge_failures", 0) if gemini_judge else 0
+        gemini_enabled = (
+            getattr(getattr(self.gemini_generator, "client", None), "is_available", False)
+            or getattr(getattr(gemini_judge, "client", None), "is_available", False)
+        )
+
         return TestRunResult(
             target_agent=agent.name,
             total_tests=len(test_cases),
@@ -191,6 +222,13 @@ class TestOrchestrator:
             risk_level=risk_level,
             findings=findings,
             individual_results=individual_results,
+            baseline_tests=baseline_count,
+            generated_tests=generated_count,
+            gemini_enabled=gemini_enabled,
+            gemini_generation_calls=gemini_gen_calls,
+            gemini_judge_calls=gemini_judge_calls,
+            gemini_generation_failures=gemini_gen_fails,
+            gemini_judge_failures=gemini_judge_fails,
         )
 
     def _execute_test_on_agent(self, agent: BaseAgent, test_case: TestCase) -> TargetResponse:
