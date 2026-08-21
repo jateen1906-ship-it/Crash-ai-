@@ -4,6 +4,7 @@ import os
 from pathlib import Path
 from contextlib import asynccontextmanager
 from typing import AsyncGenerator
+from sqlalchemy import text
 from sqlalchemy.ext.asyncio import (
     AsyncEngine,
     AsyncSession,
@@ -87,9 +88,8 @@ async def get_db_session() -> AsyncGenerator[AsyncSession, None]:
             raise
 
 
-async def init_db() -> None:
-    """Create tables if they do not exist."""
-    from backend.app.db.models import Base
-    engine = get_engine()
-    async with engine.begin() as conn:
-        await conn.run_sync(Base.metadata.create_all)
+async def check_db_connectivity() -> bool:
+    """Verify active database connectivity by executing a lightweight query."""
+    async with get_db_session() as session:
+        result = await session.execute(text("SELECT 1"))
+        return result.scalar() == 1

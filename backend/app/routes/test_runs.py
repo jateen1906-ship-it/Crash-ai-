@@ -1,7 +1,7 @@
 """Test run execution and results endpoints backed by durable database repository."""
 
 import logging
-from fastapi import APIRouter, BackgroundTasks, HTTPException, status
+from fastapi import APIRouter, HTTPException, status
 
 from core.enums import EvaluationMethod, ResultStatus, RiskLevel, Severity
 from backend.app.db.models import ScanRecord
@@ -15,7 +15,6 @@ from backend.app.schemas.test_runs import (
     ScanResultsResponse,
     ScanStatusResponse,
 )
-from backend.app.worker import ScanWorker
 
 logger = logging.getLogger("crashai.backend")
 
@@ -55,14 +54,6 @@ def _eval_dict_to_schema(res: dict, finding_map: dict[str, FindingResponse]) -> 
     )
 
 
-async def _run_worker_task(scan_id: str) -> None:
-    """Async background task that processes a newly created scan."""
-    record = await ScanRepository.get_scan(scan_id)
-    if record and record.status in ("queued", "running"):
-        worker = ScanWorker(worker_id="api-worker")
-        await worker.execute_scan(record)
-
-
 @router.post(
     "",
     response_model=CrashTestAcceptedResponse,
@@ -71,9 +62,8 @@ async def _run_worker_task(scan_id: str) -> None:
 )
 async def start_test_run(
     request: CrashTestRequest,
-    background_tasks: BackgroundTasks,
 ) -> CrashTestAcceptedResponse:
-    """Launch a new crash test run against a target agent with durable database persistence."""
+    """Validate request and create a persistent QUEUED scan record for worker execution."""
     record = await ScanRepository.create_scan(
         agent_id=request.agent_id,
         scan_mode=request.scan_mode,
@@ -81,7 +71,6 @@ async def start_test_run(
     )
 
     logger.info("Enqueued durable scan %s for agent '%s' (mode: %s)", record.scan_id, request.agent_id, request.scan_mode)
-    background_tasks.add_task(_run_worker_task, record.scan_id)
 
     return CrashTestAcceptedResponse(
         scan_id=record.scan_id,

@@ -40,6 +40,11 @@ class ScanRecord(Base):
         index=True,
     )
 
+    # Worker claim and attempt tracking
+    claimed_by: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    attempts: Mapped[int] = mapped_column(Integer, default=0, index=True)
+    max_attempts: Mapped[int] = mapped_column(Integer, default=3)
+
     # Progress tracking
     progress_completed: Mapped[int] = mapped_column(Integer, default=0)
     progress_total: Mapped[int] = mapped_column(Integer, default=0)

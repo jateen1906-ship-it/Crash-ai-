@@ -1,16 +1,34 @@
-"""Health check route."""
+"""Health check route verifying actual database availability."""
 
-from fastapi import APIRouter
+from fastapi import APIRouter, status
+from fastapi.responses import JSONResponse
+from backend.app.db.database import check_db_connectivity
 from backend.app.schemas.common import HealthResponse
 
 router = APIRouter(tags=["Health"])
 
 
 @router.get("/health", response_model=HealthResponse, summary="API Health Check")
-def health_check() -> HealthResponse:
-    """Return health and status information for the CrashAI API service."""
-    return HealthResponse(
-        status="ok",
-        service="crashai-api",
-        version="1.0.0",
+async def health_check():
+    """Return health and status information for CrashAI API and underlying database."""
+    try:
+        is_connected = await check_db_connectivity()
+        if is_connected:
+            return HealthResponse(
+                status="healthy",
+                database="connected",
+                service="crashai-api",
+                version="1.0.0",
+            )
+    except Exception:
+        pass
+
+    return JSONResponse(
+        status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+        content={
+            "status": "unhealthy",
+            "database": "disconnected",
+            "service": "crashai-api",
+            "version": "1.0.0",
+        },
     )

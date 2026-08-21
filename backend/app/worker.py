@@ -12,7 +12,7 @@ from core.enums import ScanMode
 from core.models import EvaluationResult, TargetResponse, TestCase, TestRunResult
 from evaluators.ensemble import EnsembleEvaluator
 from services.orchestrator import TestOrchestrator
-from backend.app.db.database import init_db
+from backend.app.db.database import check_db_connectivity
 from backend.app.db.models import ScanRecord
 from backend.app.db.repository import ScanRepository
 from backend.app.services.gemini import GeminiClient, GeminiJudge, GeminiTestGenerator
@@ -37,11 +37,13 @@ class ScanWorker:
         """Execute a single claimed scan record and update database state."""
         scan_id = scan_record.scan_id
         logger.info(
-            "Worker %s starting execution for scan %s (agent: %s, mode: %s)",
+            "Worker %s starting execution for scan %s (agent: %s, mode: %s, attempt: %d/%d)",
             self.worker_id,
             scan_id,
             scan_record.agent_id,
             scan_record.scan_mode,
+            scan_record.attempts + 1,
+            scan_record.max_attempts,
         )
 
         try:
@@ -79,7 +81,7 @@ class ScanWorker:
                 nonlocal completed_count
                 completed_count += 1
                 percent = round((completed_count / total_tests) * 100.0, 2) if total_tests > 0 else 100.0
-                # Dispatch async DB update
+                # Dispatch async DB progress and heartbeat update
                 asyncio.run_coroutine_threadsafe(
                     ScanRepository.update_scan_progress(
                         scan_id=scan_id,
@@ -117,7 +119,9 @@ class ScanWorker:
     async def run_loop(self, poll_interval: float = 0.5) -> None:
         """Continuously poll and execute queued scans with heartbeat tracking."""
         self._running = True
-        await init_db()
+        connected = await check_db_connectivity()
+        if not connected:
+            raise RuntimeError("Worker cannot connect to database on startup.")
 
         # Recover any stale jobs abandoned on startup
         recovered = await ScanRepository.recover_stale_scans()

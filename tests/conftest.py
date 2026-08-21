@@ -1,11 +1,15 @@
 """Global test configuration and fixtures."""
 
-import asyncio
+from pathlib import Path
 import pytest
-from backend.app.db.database import init_db
+from alembic import command
+from alembic.config import Config
 
 
 @pytest.fixture(scope="session", autouse=True)
 def setup_test_database():
-    """Ensure database tables exist before running test suite."""
-    asyncio.run(init_db())
+    """Apply Alembic migrations to test database."""
+    root = Path(__file__).resolve().parent.parent
+    ini_path = root / "alembic.ini"
+    alembic_cfg = Config(str(ini_path))
+    command.upgrade(alembic_cfg, "head")

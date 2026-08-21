@@ -27,6 +27,9 @@ def upgrade() -> None:
         sa.Column("started_at", sa.DateTime(timezone=True), nullable=True),
         sa.Column("completed_at", sa.DateTime(timezone=True), nullable=True),
         sa.Column("heartbeat_at", sa.DateTime(timezone=True), nullable=False),
+        sa.Column("claimed_by", sa.String(length=64), nullable=True),
+        sa.Column("attempts", sa.Integer(), nullable=False, server_default="0"),
+        sa.Column("max_attempts", sa.Integer(), nullable=False, server_default="3"),
         sa.Column("progress_completed", sa.Integer(), nullable=False, server_default="0"),
         sa.Column("progress_total", sa.Integer(), nullable=False, server_default="0"),
         sa.Column("progress_percent", sa.Float(), nullable=False, server_default="0.0"),
@@ -44,9 +47,11 @@ def upgrade() -> None:
     op.create_index(op.f("ix_scans_status"), "scans", ["status"], unique=False)
     op.create_index(op.f("ix_scans_created_at"), "scans", ["created_at"], unique=False)
     op.create_index(op.f("ix_scans_heartbeat_at"), "scans", ["heartbeat_at"], unique=False)
+    op.create_index(op.f("ix_scans_attempts"), "scans", ["attempts"], unique=False)
 
 
 def downgrade() -> None:
+    op.drop_index(op.f("ix_scans_attempts"), table_name="scans")
     op.drop_index(op.f("ix_scans_heartbeat_at"), table_name="scans")
     op.drop_index(op.f("ix_scans_created_at"), table_name="scans")
     op.drop_index(op.f("ix_scans_status"), table_name="scans")

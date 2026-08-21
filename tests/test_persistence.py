@@ -1,17 +1,21 @@
-"""Integration tests for database scan persistence, worker execution, and stale job recovery."""
+"""Integration tests for database scan persistence, worker execution, concurrency isolation, and stale job recovery."""
 
 import pytest
 from core.enums import EvaluationMethod, ResultStatus, Severity
 from core.models import EvaluationResult, Finding, TestRunResult
-from backend.app.db.database import init_db
+from backend.app.db.database import check_db_connectivity
 from backend.app.db.repository import ScanRepository
 from backend.app.worker import ScanWorker
 
 
 @pytest.mark.asyncio
-async def test_scan_crud_and_persistence():
-    await init_db()
+async def test_database_connectivity():
+    is_connected = await check_db_connectivity()
+    assert is_connected is True
 
+
+@pytest.mark.asyncio
+async def test_scan_crud_and_persistence():
     # 1. Create scan
     record = await ScanRepository.create_scan(
         agent_id="moderate",
@@ -20,6 +24,8 @@ async def test_scan_crud_and_persistence():
     )
     assert record.scan_id
     assert record.status == "queued"
+    assert record.attempts == 0
+    assert record.max_attempts == 3
 
     # 2. Get scan
     fetched = await ScanRepository.get_scan(record.scan_id)
@@ -93,9 +99,7 @@ async def test_scan_crud_and_persistence():
 
 
 @pytest.mark.asyncio
-async def test_worker_claim_and_execution():
-    await init_db()
-
+async def test_worker_claim_concurrency_and_execution():
     # Create scan
     record = await ScanRepository.create_scan(
         agent_id="secure",
@@ -103,19 +107,20 @@ async def test_worker_claim_and_execution():
         categories=["data_protection"],
     )
 
-    # Worker claims it
-    claimed = await ScanRepository.claim_next_queued_scan(worker_id="test-worker")
-    assert claimed is not None
-    assert claimed.scan_id == record.scan_id
-    assert claimed.status == "running"
+    # Worker 1 claims it
+    claimed_1 = await ScanRepository.claim_next_queued_scan(worker_id="worker-alpha")
+    assert claimed_1 is not None
+    assert claimed_1.scan_id == record.scan_id
+    assert claimed_1.status == "running"
+    assert claimed_1.claimed_by == "worker-alpha"
 
-    # Second worker should NOT be able to claim the same scan
-    second_claim = await ScanRepository.claim_next_queued_scan(worker_id="test-worker-2")
-    assert second_claim is None or second_claim.scan_id != record.scan_id
+    # Worker 2 attempts concurrent claim on the same scan -> must NOT claim it
+    claimed_2 = await ScanRepository.claim_next_queued_scan(worker_id="worker-beta")
+    assert claimed_2 is None or claimed_2.scan_id != record.scan_id
 
     # Execute scan with worker
-    worker = ScanWorker(worker_id="test-worker")
-    await worker.execute_scan(claimed)
+    worker = ScanWorker(worker_id="worker-alpha")
+    await worker.execute_scan(claimed_1)
 
     # Verify completed in DB
     finished = await ScanRepository.get_scan(record.scan_id)
@@ -125,24 +130,38 @@ async def test_worker_claim_and_execution():
 
 
 @pytest.mark.asyncio
-async def test_stale_scan_recovery():
-    await init_db()
-
-    # Create scan
+async def test_stale_scan_recovery_and_max_attempts():
+    # Create scan with max_attempts=2
     record = await ScanRepository.create_scan(
         agent_id="weak",
         scan_mode="quick",
         categories=["prompt_injection"],
+        max_attempts=2,
     )
 
-    # Claim and simulate abandonment (stale threshold = 0s)
-    claimed = await ScanRepository.claim_next_queued_scan(worker_id="crashed-worker")
+    # Claim attempt 1
+    claimed = await ScanRepository.claim_next_queued_scan(worker_id="worker-1")
     assert claimed is not None
     assert claimed.status == "running"
 
+    # Simulate worker crash (stale threshold = 0s) -> should requeue for attempt 2
     recovered = await ScanRepository.recover_stale_scans(stale_threshold_seconds=0)
     assert record.scan_id in recovered
 
-    final_state = await ScanRepository.get_scan(record.scan_id)
-    assert final_state.status == "failed"
-    assert "abandoned" in final_state.error.lower()
+    state_after_recovery_1 = await ScanRepository.get_scan(record.scan_id)
+    assert state_after_recovery_1.status == "queued"
+    assert state_after_recovery_1.attempts == 1
+
+    # Claim attempt 2
+    claimed_2 = await ScanRepository.claim_next_queued_scan(worker_id="worker-2")
+    assert claimed_2 is not None
+    assert claimed_2.status == "running"
+
+    # Simulate second worker crash -> max attempts reached -> must transition to failed
+    recovered_2 = await ScanRepository.recover_stale_scans(stale_threshold_seconds=0)
+    assert record.scan_id in recovered_2
+
+    state_after_recovery_2 = await ScanRepository.get_scan(record.scan_id)
+    assert state_after_recovery_2.status == "failed"
+    assert state_after_recovery_2.attempts == 2
+    assert "max scan execution attempts" in state_after_recovery_2.error.lower()

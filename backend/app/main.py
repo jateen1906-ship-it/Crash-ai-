@@ -9,7 +9,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
-from backend.app.db.database import init_db
+from backend.app.db.database import check_db_connectivity
 from backend.app.db.repository import ScanRepository
 from backend.app.routes import api_router
 
@@ -24,15 +24,25 @@ logger = logging.getLogger("crashai.backend")
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    """Application startup and shutdown lifespan context."""
-    logger.info("Initializing CrashAI database and recovering stale jobs...")
+    """Application startup and shutdown lifespan context with fail-fast database check."""
+    logger.info("Verifying database connectivity on startup...")
     try:
-        await init_db()
+        is_connected = await check_db_connectivity()
+        if not is_connected:
+            raise RuntimeError("Database connection test query failed.")
+        logger.info("Database connection verified successfully.")
+    except Exception as exc:
+        logger.critical("Fatal: Unable to connect to database on startup: %s", exc)
+        raise RuntimeError(f"Fatal database initialization error: {exc}") from exc
+
+    # Recover any stale scans on startup
+    try:
         recovered = await ScanRepository.recover_stale_scans()
         if recovered:
             logger.info("Recovered %d abandoned running scans on startup: %s", len(recovered), recovered)
     except Exception as exc:
-        logger.warning("Database initialization notice: %s", exc)
+        logger.warning("Notice recovering stale scans: %s", exc)
+
     yield
     logger.info("CrashAI application shutting down.")
 

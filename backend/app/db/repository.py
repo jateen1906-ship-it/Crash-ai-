@@ -1,4 +1,4 @@
-"""Repository for database-backed scan persistence and concurrency-safe claiming."""
+"""Repository for database-backed scan persistence, concurrency-safe claiming, and stale scan recovery."""
 
 import uuid
 from datetime import datetime, timedelta, timezone
@@ -12,7 +12,7 @@ from backend.app.db.models import ScanRecord
 
 
 class ScanRepository:
-    """Provides async persistence, progress tracking, and atomic claim transactions for scans."""
+    """Provides async persistence, progress tracking, atomic claim transactions, and stale recovery for scans."""
 
     @staticmethod
     async def create_scan(
@@ -20,6 +20,7 @@ class ScanRepository:
         scan_mode: str,
         categories: list[str] | None = None,
         scan_id: str | None = None,
+        max_attempts: int = 3,
     ) -> ScanRecord:
         """Create and persist a new queued scan record."""
         sid = scan_id or str(uuid.uuid4())
@@ -32,6 +33,9 @@ class ScanRepository:
             status="queued",
             created_at=now,
             heartbeat_at=now,
+            attempts=0,
+            max_attempts=max_attempts,
+            claimed_by=None,
             progress_completed=0,
             progress_total=0,
             progress_percent=0.0,
@@ -53,12 +57,14 @@ class ScanRepository:
 
     @staticmethod
     async def claim_next_queued_scan(worker_id: str = "default_worker") -> ScanRecord | None:
-        """Atomically claim the oldest queued scan."""
+        """Atomically claim the oldest queued scan with transactional locking."""
         async with get_db_session() as session:
-            # Query for next queued scan
             stmt = (
                 select(ScanRecord)
-                .where(ScanRecord.status == "queued")
+                .where(
+                    ScanRecord.status == "queued",
+                    ScanRecord.attempts < ScanRecord.max_attempts,
+                )
                 .order_by(ScanRecord.created_at.asc())
                 .limit(1)
             )
@@ -74,6 +80,7 @@ class ScanRepository:
             if record:
                 now = datetime.now(timezone.utc)
                 record.status = "running"
+                record.claimed_by = worker_id
                 record.started_at = now
                 record.heartbeat_at = now
                 await session.commit()
@@ -166,8 +173,8 @@ class ScanRepository:
             await session.execute(stmt)
 
     @staticmethod
-    async def recover_stale_scans(stale_threshold_seconds: int = 120) -> list[str]:
-        """Find scans abandoned in RUNNING state past heartbeat threshold and mark them failed."""
+    async def recover_stale_scans(stale_threshold_seconds: int = 60) -> list[str]:
+        """Find scans abandoned in RUNNING state past heartbeat threshold and re-queue or fail them."""
         cutoff = datetime.now(timezone.utc) - timedelta(seconds=stale_threshold_seconds)
         async with get_db_session() as session:
             stmt = select(ScanRecord).where(
@@ -179,9 +186,18 @@ class ScanRepository:
             recovered_ids = []
 
             for scan in stale_scans:
-                scan.status = "failed"
-                scan.completed_at = datetime.now(timezone.utc)
-                scan.error = "Scan worker abandoned or timed out during execution."
+                scan.attempts += 1
+                scan.heartbeat_at = datetime.now(timezone.utc)
+                if scan.attempts < scan.max_attempts:
+                    # Requeue for retry
+                    scan.status = "queued"
+                    scan.claimed_by = None
+                    scan.error = f"Worker interrupted during attempt {scan.attempts}. Requeued."
+                else:
+                    # Attempts exhausted -> mark failed
+                    scan.status = "failed"
+                    scan.completed_at = datetime.now(timezone.utc)
+                    scan.error = f"Max scan execution attempts ({scan.max_attempts}) exceeded due to worker timeouts or crashes."
                 recovered_ids.append(scan.scan_id)
 
             if recovered_ids:

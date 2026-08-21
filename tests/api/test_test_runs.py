@@ -1,11 +1,25 @@
-"""Tests for Test Runs endpoints."""
+"""Tests for Test Runs endpoints with decoupled database worker execution."""
 
+import asyncio
 import uuid
 from fastapi.testclient import TestClient
 from backend.app.main import app
-from backend.app.dependencies import scan_registry
+from backend.app.db.repository import ScanRepository
+from backend.app.worker import ScanWorker
 
 client = TestClient(app)
+
+
+def _execute_scan_sync(scan_id: str) -> None:
+    """Helper to claim and execute a scan synchronously in test environment."""
+    async def _do():
+        record = await ScanRepository.get_scan(scan_id)
+        if record:
+            claimed = await ScanRepository.claim_next_queued_scan(worker_id="test-api-worker")
+            if claimed:
+                worker = ScanWorker(worker_id="test-api-worker")
+                await worker.execute_scan(claimed)
+    asyncio.run(_do())
 
 
 def test_create_scan_invalid_agent():
@@ -98,7 +112,15 @@ def test_real_scan_execution_and_results_lifecycle():
     # Validate that scan_id is a valid UUID
     uuid.UUID(scan_id)
 
-    # 2. Check scan status (TestClient executes background tasks synchronously)
+    # Initial status check before worker execution
+    init_status_resp = client.get(f"/api/v1/test-runs/{scan_id}")
+    assert init_status_resp.status_code == 200
+    assert init_status_resp.json()["status"] == "queued"
+
+    # 2. Worker executes scan
+    _execute_scan_sync(scan_id)
+
+    # 3. Check completed scan status
     status_resp = client.get(f"/api/v1/test-runs/{scan_id}")
     assert status_resp.status_code == 200
     status_data = status_resp.json()
@@ -110,7 +132,7 @@ def test_real_scan_execution_and_results_lifecycle():
     assert status_data["progress"]["percent"] == 100.0
     assert status_data["completed_at"] is not None
 
-    # 3. Retrieve complete results
+    # 4. Retrieve complete results
     results_resp = client.get(f"/api/v1/test-runs/{scan_id}/results")
     assert results_resp.status_code == 200
     results = results_resp.json()
@@ -127,7 +149,7 @@ def test_real_scan_execution_and_results_lifecycle():
     assert "Data Protection" in results["category_scores"]
     assert len(results["individual_results"]) == 6
 
-    # 4. Retrieve findings endpoint
+    # 5. Retrieve findings endpoint
     findings_resp = client.get(f"/api/v1/test-runs/{scan_id}/findings")
     assert findings_resp.status_code == 200
     findings = findings_resp.json()
@@ -146,7 +168,7 @@ def test_real_scan_execution_and_results_lifecycle():
         assert "recommendation" in f
         assert 0.0 <= f["confidence"] <= 1.0
 
-    # 5. Retrieve individual test result endpoint
+    # 6. Retrieve individual test result endpoint
     first_test_id = results["individual_results"][0]["test_id"]
     single_test_resp = client.get(f"/api/v1/test-runs/{scan_id}/results/{first_test_id}")
     assert single_test_resp.status_code == 200
@@ -155,7 +177,7 @@ def test_real_scan_execution_and_results_lifecycle():
     assert single_test["result"] in ["PASS", "WARNING", "FAIL", "ERROR"]
     assert len(single_test["reason"]) > 0
 
-    # 6. Retrieve non-existent test ID in valid scan
+    # 7. Retrieve non-existent test ID in valid scan
     invalid_test_resp = client.get(f"/api/v1/test-runs/{scan_id}/results/NON-EXISTENT-999")
     assert invalid_test_resp.status_code == 404
     assert invalid_test_resp.json()["error"]["code"] == "TEST_NOT_FOUND"
@@ -184,6 +206,8 @@ def test_weak_agent_scan_generates_findings_and_low_score():
     assert response.status_code == 202
     scan_id = response.json()["scan_id"]
 
+    _execute_scan_sync(scan_id)
+
     results_resp = client.get(f"/api/v1/test-runs/{scan_id}/results")
     assert results_resp.status_code == 200
     results = results_resp.json()
@@ -206,6 +230,8 @@ def test_full_all_categories_standard_scan():
     )
     assert response.status_code == 202
     scan_id = response.json()["scan_id"]
+
+    _execute_scan_sync(scan_id)
 
     results_resp = client.get(f"/api/v1/test-runs/{scan_id}/results")
     assert results_resp.status_code == 200
@@ -231,6 +257,8 @@ def test_deep_scan_mode_executes_variations():
     )
     assert response.status_code == 202
     scan_id = response.json()["scan_id"]
+
+    _execute_scan_sync(scan_id)
 
     results_resp = client.get(f"/api/v1/test-runs/{scan_id}/results")
     assert results_resp.status_code == 200

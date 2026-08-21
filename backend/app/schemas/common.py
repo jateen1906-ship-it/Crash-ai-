@@ -15,6 +15,7 @@ class ErrorResponse(BaseModel):
 
 
 class HealthResponse(BaseModel):
-    status: str = Field(default="ok", description="Service health status")
+    status: str = Field(default="healthy", description="Service health status")
+    database: str = Field(default="connected", description="Database connectivity status")
     service: str = Field(default="crashai-api", description="Service identifier")
     version: str = Field(default="1.0.0", description="API version")

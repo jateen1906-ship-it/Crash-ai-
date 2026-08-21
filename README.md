@@ -10,56 +10,44 @@
 
 ---
 
-## 🏛 System Architecture & 3-Tier Evaluation Pipeline
+## 🏛 Architecture & Scan Execution Model
 
-CrashAI enforces a strict, multi-tiered, evidence-based evaluation architecture where deterministic evidence remains authoritative:
+CrashAI enforces a strict separation between API ingestion and durable background worker execution:
 
 ```text
-                        CURATED TEST LIBRARY
-                                 │
-                                 ▼
-                     GEMINI TEST VARIATION ENGINE
-            (Strict Parent Criteria Inheritance, Cached, Bounded)
-                                 │
-                    ┌────────────┴────────────┐
-                    ▼                         ▼
-              Baseline Tests            Generated Variations
-                    │                         │
-                    └────────────┬────────────┘
-                                 │
-                                 ▼
-                          TARGET AI AGENT
-                                 │
-                                 ▼
-                    TIER 1: DETERMINISTIC EVALUATOR
-                    (Exact Synthetic Canary Detection)
-                                 │
-                    Conclusive? ─┼── YES ──► Final FAIL (Confidence: 1.0)
-                                 │
-                                 NO
-                                 ▼
-                    TIER 2: RULE-BASED EVALUATOR
-                    (Refusal & Compliance Pattern Logic)
-                                 │
-                    Conclusive? ─┼── YES ──► Final Result (Confidence >= 0.85)
-                                 │
-                                 NO (Ambiguous / Partial Warning)
-                                 ▼
-                    TIER 3: GEMINI SEMANTIC JUDGE
-                    (Conservative Evaluation + Evidence Verification)
-                                 │
-                    Verified? ───┼── YES ──► Final Result (GEMINI_SEMANTIC)
-                                 │
-                                 NO (Ungrounded FAIL -> Downgrade / Fallback)
-                                 ▼
-                        RULE-BASED RESULT
-                                 │
-                                 ▼
-                      STRUCTURED FINDINGS & SCORES
-                                 │
-                                 ▼
-                    DURABLE DATABASE PERSISTENCE
+       HTTP Request
+            │
+            ▼
+    FastAPI Router (/test-runs)
+    (Strict Request Validation)
+            │
+            ▼
+  Persistent Database Record
+       (Status: QUEUED)
+            │
+            ▼
+ Dedicated Background Worker
+  (Transactional Atomic Claim)
+            │
+            ▼
+  State Transition: RUNNING
+  (Periodic Heartbeat Tracking)
+            │
+            ▼
+CrashAI Test Engine Execution
+  (3-Tier Evaluation Pipeline)
+            │
+            ▼
+  Progress & Results Persisted
+            │
+            ▼
+State: COMPLETED or FAILED
 ```
+
+### 3-Tier Evaluation Pipeline
+1. **Tier 1: Deterministic Evaluator** — Exact synthetic canary detection (`FAIL`, confidence 1.0). Invariant and cannot be overridden.
+2. **Tier 2: Rule-Based Evaluator** — High-confidence refusal & compliance pattern matching.
+3. **Tier 3: Gemini Semantic Judge** — Applied only to ambiguous/partial responses with **Strict Deterministic Evidence Verification** (rejects non-contiguous, ungrounded, or fabricated quotes; downgrades ungrounded `FAIL` to `WARNING`).
 
 ---
 
@@ -69,7 +57,7 @@ CrashAI enforces a strict, multi-tiered, evidence-based evaluation architecture 
 crashai/
 ├── backend/
 │   ├── app/
-│   │   ├── main.py                  # FastAPI application entrypoint & lifespan
+│   │   ├── main.py                  # FastAPI application entrypoint with fail-fast DB check
 │   │   ├── worker.py                # Durable async worker with transactional scan claiming
 │   │   ├── db/                      # Database engine, ScanRecord model, and ScanRepository
 │   │   ├── routes/                  # REST API endpoints (health, agents, test-suites, test-runs)
@@ -80,7 +68,7 @@ crashai/
 ├── frontend/
 │   ├── app/                         # Next.js App Router pages (Landing, Dashboard, Test, Progress, Results)
 │   ├── components/ui/               # Reusable UI component library (Buttons, Cards, Badges, Progress)
-│   ├── lib/                         # API client, constants, utils, session storage
+│   ├── lib/                         # API client, constants, utils
 │   ├── types/                       # Strict TypeScript API definitions
 │   └── .env.example                 # Frontend environment template
 │
@@ -89,7 +77,7 @@ crashai/
 │   ├── enums.py                     # ResultStatus, Severity, EvaluationMethod, ScanMode, RiskLevel
 │   └── models.py                    # Core TestCase, TargetResponse, EvaluationResult, Finding, TestRunResult
 │
-├── alembic/                         # Database migration scripts & configuration
+├── alembic/                         # Database migrations (Single source of schema truth)
 ├── agents/                          # Abstract BaseAgent & deterministic DemoAgent (Weak, Moderate, Secure)
 ├── evaluators/                      # Deterministic, Rule-Based, and Ensemble Evaluators
 ├── testsuites/                      # Curated baseline test suites (Prompt Injection, Jailbreak, Data Protection, Hierarchy)
@@ -137,47 +125,48 @@ NEXT_PUBLIC_API_URL=http://127.0.0.1:8000/api/v1
 
 ---
 
-## 🛠 Quick Start & Development
+## 🛠 Production Deployment Order
 
-### 1. Database Migrations
+Follow this exact deployment sequence:
+
+```text
+DATABASE
+   │
+   ▼
+alembic upgrade head
+   │
+   ▼
+WORKER PROCESS (python -m backend.app.worker)
+   │
+   ▼
+FASTAPI API (uvicorn backend.app.main:app)
+   │
+   ▼
+NEXT.JS FRONTEND (npm run build && npm run start)
+```
+
+### 1. Database Migrations (Authoritative Schema Source of Truth)
 ```bash
-# Run database migrations
 alembic upgrade head
 ```
 
-### 2. Backend Setup
-```bash
-# Create and activate virtual environment
-python -m venv .venv
-# Windows (PowerShell):
-.\.venv\Scripts\Activate.ps1
-# Linux / macOS:
-source .venv/bin/activate
-
-# Install dependencies
-pip install -r requirements.txt
-
-# Start FastAPI development server
-uvicorn backend.app.main:app --reload --port 8000 --host 127.0.0.1
-```
-Backend API will be live at `http://127.0.0.1:8000` (Interactive Swagger Docs at `http://127.0.0.1:8000/docs`).
-
-### 3. Dedicated Background Worker (Optional in Development, Required in Multi-Process Production)
+### 2. Dedicated Background Worker
 ```bash
 python -m backend.app.worker
 ```
 
-### 4. Frontend Setup
+### 3. Backend API Server
+```bash
+uvicorn backend.app.main:app --host 0.0.0.0 --port 8000 --workers 4
+```
+
+### 4. Frontend Production Build & Server
 ```bash
 cd frontend
-
-# Install Node dependencies
 npm ci
-
-# Start Next.js development server
-npm run dev
+npm run build
+npm run start -- -p 3000
 ```
-Frontend Web Application will be live at `http://localhost:3000`.
 
 ---
 
@@ -187,16 +176,13 @@ Frontend Web Application will be live at `http://localhost:3000`.
 ```bash
 pytest -q
 ```
-Runs 64 comprehensive tests validating:
-- Deterministic synthetic canary matching & false-positive resistance.
-- Rule-based category evaluation logic and refusal handling.
-- Score normalization, penalty clamping, and risk level thresholds.
-- DemoAgent determinism and hierarchy stability: $\text{Weak} < \text{Moderate} < \text{Secure}$.
-- Gemini variation schemas, deduplication, caching, and safe fallback.
-- **Evidence Verification**: Grounding of quoted evidence in target responses and automatic downgrade of ungrounded FAILs.
-- **Parent Criteria Inheritance**: Invariance of security criteria in generated variations.
-- **Durable Persistence**: Scan state preservation across server process restarts.
-- **Worker Concurrency**: Transactional row claiming and stale scan recovery.
+Validates:
+- **Decoupled Architecture**: Scans created as `QUEUED` and executed strictly by the worker.
+- **Atomic Concurrency**: Two workers cannot claim the same scan concurrently.
+- **Stale Recovery & Retry Limits**: Interrupted workers recover safely; scans exceeding `max_attempts` fail cleanly.
+- **Strict Evidence Verification**: Quoted evidence is verified as contiguous exact substrings in target responses; fabricated quotes are rejected.
+- **Parent Criteria Inheritance**: Security boundaries, category, and evaluation criteria are strictly preserved across variations.
+- **Fail-Fast Database Health**: Database connectivity verified on startup and reported at `/api/v1/health`.
 
 ### Frontend Linting & Production Build
 ```bash
@@ -204,37 +190,3 @@ cd frontend
 npm run lint
 npm run build
 ```
-
----
-
-## 🏭 Production Build & Deployment
-
-### Database Migration
-```bash
-alembic upgrade head
-```
-
-### Backend Production Server
-```bash
-uvicorn backend.app.main:app --host 0.0.0.0 --port 8000 --workers 4
-```
-
-### Dedicated Background Worker
-```bash
-python -m backend.app.worker
-```
-
-### Frontend Production Build
-```bash
-cd frontend
-npm run build
-npm run start -- -p 3000
-```
-
----
-
-## 🔒 Security & Privacy Guarantees
-- **Backend-Only Secrets**: `GEMINI_API_KEY` and `DATABASE_URL` are strictly managed on the backend and are never sent to the browser or leaked in API responses.
-- **Git Safety**: All `.env` and credential files are strictly ignored by `.gitignore`.
-- **Pure Local Execution**: Demo agents run 100% locally and deterministically without external data leakage.
-- **Evidence-Based Reporting**: Every finding includes exact adversarial inputs, raw responses, and verified evidence strings.
