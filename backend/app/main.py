@@ -3,11 +3,14 @@
 import logging
 import os
 import sys
+from contextlib import asynccontextmanager
 from fastapi import FastAPI, HTTPException, Request, status
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
+from backend.app.db.database import init_db
+from backend.app.db.repository import ScanRepository
 from backend.app.routes import api_router
 
 # Configure logging
@@ -18,6 +21,22 @@ logging.basicConfig(
 )
 logger = logging.getLogger("crashai.backend")
 
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    """Application startup and shutdown lifespan context."""
+    logger.info("Initializing CrashAI database and recovering stale jobs...")
+    try:
+        await init_db()
+        recovered = await ScanRepository.recover_stale_scans()
+        if recovered:
+            logger.info("Recovered %d abandoned running scans on startup: %s", len(recovered), recovered)
+    except Exception as exc:
+        logger.warning("Database initialization notice: %s", exc)
+    yield
+    logger.info("CrashAI application shutting down.")
+
+
 # Create FastAPI app
 app = FastAPI(
     title="CrashAI API",
@@ -26,6 +45,7 @@ app = FastAPI(
     docs_url="/docs",
     redoc_url="/redoc",
     openapi_url="/openapi.json",
+    lifespan=lifespan,
 )
 
 # CORS Configuration

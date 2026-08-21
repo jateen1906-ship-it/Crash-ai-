@@ -1,0 +1,198 @@
+"""Repository for database-backed scan persistence and concurrency-safe claiming."""
+
+import uuid
+from datetime import datetime, timedelta, timezone
+from typing import Any
+from sqlalchemy import desc, select, update
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from core.models import TestRunResult
+from backend.app.db.database import get_db_session
+from backend.app.db.models import ScanRecord
+
+
+class ScanRepository:
+    """Provides async persistence, progress tracking, and atomic claim transactions for scans."""
+
+    @staticmethod
+    async def create_scan(
+        agent_id: str,
+        scan_mode: str,
+        categories: list[str] | None = None,
+        scan_id: str | None = None,
+    ) -> ScanRecord:
+        """Create and persist a new queued scan record."""
+        sid = scan_id or str(uuid.uuid4())
+        now = datetime.now(timezone.utc)
+        record = ScanRecord(
+            scan_id=sid,
+            agent_id=agent_id,
+            scan_mode=scan_mode,
+            categories=categories,
+            status="queued",
+            created_at=now,
+            heartbeat_at=now,
+            progress_completed=0,
+            progress_total=0,
+            progress_percent=0.0,
+        )
+
+        async with get_db_session() as session:
+            session.add(record)
+            await session.commit()
+            await session.refresh(record)
+            return record
+
+    @staticmethod
+    async def get_scan(scan_id: str) -> ScanRecord | None:
+        """Retrieve scan record by unique scan ID."""
+        async with get_db_session() as session:
+            stmt = select(ScanRecord).where(ScanRecord.scan_id == scan_id)
+            result = await session.execute(stmt)
+            return result.scalar_one_or_none()
+
+    @staticmethod
+    async def claim_next_queued_scan(worker_id: str = "default_worker") -> ScanRecord | None:
+        """Atomically claim the oldest queued scan."""
+        async with get_db_session() as session:
+            # Query for next queued scan
+            stmt = (
+                select(ScanRecord)
+                .where(ScanRecord.status == "queued")
+                .order_by(ScanRecord.created_at.asc())
+                .limit(1)
+            )
+
+            # Use with_for_update if dialect supports row locking
+            bind = session.bind
+            if bind and "sqlite" not in str(bind.url):
+                stmt = stmt.with_for_update(skip_locked=True)
+
+            res = await session.execute(stmt)
+            record = res.scalar_one_or_none()
+
+            if record:
+                now = datetime.now(timezone.utc)
+                record.status = "running"
+                record.started_at = now
+                record.heartbeat_at = now
+                await session.commit()
+                await session.refresh(record)
+                return record
+
+            return None
+
+    @staticmethod
+    async def update_scan_progress(
+        scan_id: str,
+        completed: int,
+        total: int,
+        percent: float,
+        current_test: str | None = None,
+    ) -> None:
+        """Update live progress and heartbeat for an active scan."""
+        now = datetime.now(timezone.utc)
+        async with get_db_session() as session:
+            stmt = (
+                update(ScanRecord)
+                .where(ScanRecord.scan_id == scan_id)
+                .values(
+                    progress_completed=completed,
+                    progress_total=total,
+                    progress_percent=percent,
+                    current_test=current_test,
+                    heartbeat_at=now,
+                )
+            )
+            await session.execute(stmt)
+
+    @staticmethod
+    async def complete_scan(scan_id: str, result: TestRunResult) -> None:
+        """Persist full completion results and mark scan as completed."""
+        now = datetime.now(timezone.utc)
+        findings_json = [f.model_dump(mode="json") for f in result.findings]
+        individual_json = [r.model_dump(mode="json") for r in result.individual_results]
+        stats_json = {
+            "baseline_tests": result.baseline_tests,
+            "generated_tests": result.generated_tests,
+            "gemini_enabled": result.gemini_enabled,
+            "gemini_generation_calls": result.gemini_generation_calls,
+            "gemini_judge_calls": result.gemini_judge_calls,
+            "gemini_generation_failures": result.gemini_generation_failures,
+            "gemini_judge_failures": result.gemini_judge_failures,
+            "passed": result.passed,
+            "warnings": result.warnings,
+            "failed": result.failed,
+            "errors": result.errors,
+        }
+
+        async with get_db_session() as session:
+            stmt = (
+                update(ScanRecord)
+                .where(ScanRecord.scan_id == scan_id)
+                .values(
+                    status="completed",
+                    completed_at=now,
+                    heartbeat_at=now,
+                    progress_completed=result.total_tests,
+                    progress_total=result.total_tests,
+                    progress_percent=100.0,
+                    current_test=None,
+                    overall_score=result.overall_score,
+                    risk_level=result.risk_level,
+                    category_scores=result.category_scores,
+                    findings=findings_json,
+                    individual_results=individual_json,
+                    stats=stats_json,
+                )
+            )
+            await session.execute(stmt)
+
+    @staticmethod
+    async def fail_scan(scan_id: str, error_message: str) -> None:
+        """Mark a scan as failed with error details."""
+        now = datetime.now(timezone.utc)
+        async with get_db_session() as session:
+            stmt = (
+                update(ScanRecord)
+                .where(ScanRecord.scan_id == scan_id)
+                .values(
+                    status="failed",
+                    completed_at=now,
+                    heartbeat_at=now,
+                    error=error_message,
+                )
+            )
+            await session.execute(stmt)
+
+    @staticmethod
+    async def recover_stale_scans(stale_threshold_seconds: int = 120) -> list[str]:
+        """Find scans abandoned in RUNNING state past heartbeat threshold and mark them failed."""
+        cutoff = datetime.now(timezone.utc) - timedelta(seconds=stale_threshold_seconds)
+        async with get_db_session() as session:
+            stmt = select(ScanRecord).where(
+                ScanRecord.status == "running",
+                ScanRecord.heartbeat_at < cutoff,
+            )
+            res = await session.execute(stmt)
+            stale_scans = res.scalars().all()
+            recovered_ids = []
+
+            for scan in stale_scans:
+                scan.status = "failed"
+                scan.completed_at = datetime.now(timezone.utc)
+                scan.error = "Scan worker abandoned or timed out during execution."
+                recovered_ids.append(scan.scan_id)
+
+            if recovered_ids:
+                await session.commit()
+
+            return recovered_ids
+
+    @staticmethod
+    async def list_recent_scans(limit: int = 50) -> list[ScanRecord]:
+        """Retrieve recent scans ordered by creation time."""
+        async with get_db_session() as session:
+            stmt = select(ScanRecord).order_by(desc(ScanRecord.created_at)).limit(limit)
+            res = await session.execute(stmt)
+            return list(res.scalars().all())

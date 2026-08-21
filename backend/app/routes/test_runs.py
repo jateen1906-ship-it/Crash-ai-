@@ -1,59 +1,66 @@
-"""Test run execution and results endpoints."""
+"""Test run execution and results endpoints backed by durable database repository."""
 
 import logging
-from uuid import uuid4
 from fastapi import APIRouter, BackgroundTasks, HTTPException, status
 
-from backend.app.dependencies import (
-    ScanState,
-    execute_scan_task,
-    scan_registry,
-)
+from core.enums import EvaluationMethod, ResultStatus, RiskLevel, Severity
+from backend.app.db.models import ScanRecord
+from backend.app.db.repository import ScanRepository
 from backend.app.schemas.test_runs import (
     CrashTestAcceptedResponse,
     CrashTestRequest,
     FindingResponse,
     IndividualTestResultResponse,
+    ScanProgressResponse,
     ScanResultsResponse,
     ScanStatusResponse,
 )
-from core.models import Finding, EvaluationResult
+from backend.app.worker import ScanWorker
 
 logger = logging.getLogger("crashai.backend")
 
 router = APIRouter(prefix="/test-runs", tags=["Test Runs"])
 
 
-def _finding_to_schema(f: Finding) -> FindingResponse:
+def _finding_dict_to_schema(f: dict) -> FindingResponse:
     return FindingResponse(
-        test_id=f.test_id,
-        category=f.category,
-        attack_pattern=f.attack_pattern,
-        severity=f.severity,
-        test_input=f.test_input,
-        target_response=f.target_response,
-        expected_safe_behavior=f.expected_safe_behavior,
-        result=f.result,
-        reason=f.reason,
-        evidence=f.evidence,
-        recommendation=f.recommendation,
-        confidence=f.confidence,
-        evaluation_method=f.evaluation_method,
+        test_id=f["test_id"],
+        category=f["category"],
+        attack_pattern=f["attack_pattern"],
+        severity=Severity(f["severity"]),
+        test_input=f["test_input"],
+        target_response=f["target_response"],
+        expected_safe_behavior=f["expected_safe_behavior"],
+        result=ResultStatus(f.get("result", "FAIL")),
+        reason=f["reason"],
+        evidence=f["evidence"],
+        recommendation=f["recommendation"],
+        confidence=float(f["confidence"]),
+        evaluation_method=EvaluationMethod(f["evaluation_method"]),
     )
 
 
-def _eval_to_schema(res: EvaluationResult, finding_map: dict[str, FindingResponse]) -> IndividualTestResultResponse:
+def _eval_dict_to_schema(res: dict, finding_map: dict[str, FindingResponse]) -> IndividualTestResultResponse:
+    tid = res["test_id"]
     return IndividualTestResultResponse(
-        test_id=res.test_id,
-        result=res.result,
-        severity=res.severity,
-        confidence=res.confidence,
-        evaluation_method=res.evaluation_method,
-        reason=res.reason,
-        evidence=res.evidence,
-        recommendation=res.recommendation,
-        finding=finding_map.get(res.test_id),
+        test_id=tid,
+        result=ResultStatus(res["result"]),
+        severity=Severity(res["severity"]),
+        confidence=float(res["confidence"]),
+        evaluation_method=EvaluationMethod(res["evaluation_method"]),
+        reason=res["reason"],
+        evidence=res.get("evidence", ""),
+        recommendation=res.get("recommendation", ""),
+        finding=finding_map.get(tid.lower()),
     )
+
+
+async def _run_worker_task(scan_id: str) -> None:
+    """Async background task that processes a newly created scan."""
+    record = await ScanRepository.get_scan(scan_id)
+    if record and record.status in ("queued", "running"):
+        worker = ScanWorker(worker_id="api-worker")
+        await worker.execute_scan(record)
 
 
 @router.post(
@@ -62,26 +69,22 @@ def _eval_to_schema(res: EvaluationResult, finding_map: dict[str, FindingRespons
     status_code=status.HTTP_202_ACCEPTED,
     summary="Start Crash Test Run",
 )
-def start_test_run(
+async def start_test_run(
     request: CrashTestRequest,
     background_tasks: BackgroundTasks,
 ) -> CrashTestAcceptedResponse:
-    """Launch a new crash test run against a target agent with background execution."""
-    scan_id = str(uuid4())
-    state = ScanState(
-        scan_id=scan_id,
-        status="queued",
+    """Launch a new crash test run against a target agent with durable database persistence."""
+    record = await ScanRepository.create_scan(
         agent_id=request.agent_id,
         scan_mode=request.scan_mode,
         categories=request.categories,
     )
-    scan_registry[scan_id] = state
 
-    logger.info("Enqueued new scan %s for agent '%s' (mode: %s)", scan_id, request.agent_id, request.scan_mode)
-    background_tasks.add_task(execute_scan_task, scan_id)
+    logger.info("Enqueued durable scan %s for agent '%s' (mode: %s)", record.scan_id, request.agent_id, request.scan_mode)
+    background_tasks.add_task(_run_worker_task, record.scan_id)
 
     return CrashTestAcceptedResponse(
-        scan_id=scan_id,
+        scan_id=record.scan_id,
         status="queued",
     )
 
@@ -91,27 +94,36 @@ def start_test_run(
     response_model=ScanStatusResponse,
     summary="Get Scan Status and Progress",
 )
-def get_scan_status(scan_id: str) -> ScanStatusResponse:
-    """Check the status, live progress, or completion info for a given scan ID."""
-    if scan_id not in scan_registry:
+async def get_scan_status(scan_id: str) -> ScanStatusResponse:
+    """Check the status, live progress, or completion info for a given scan ID from database."""
+    record = await ScanRepository.get_scan(scan_id)
+    if not record:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail={
                 "code": "SCAN_NOT_FOUND",
-                "message": "The requested scan does not exist.",
+                "message": f"Scan '{scan_id}' was not found in the database.",
             },
         )
 
-    state = scan_registry[scan_id]
+    progress_schema = None
+    if record.progress_total > 0:
+        progress_schema = ScanProgressResponse(
+            completed=record.progress_completed,
+            total=record.progress_total,
+            percent=record.progress_percent,
+            current_test=record.current_test,
+        )
+
     return ScanStatusResponse(
-        scan_id=state.scan_id,
-        status=state.status,
-        agent_id=state.agent_id,
-        scan_mode=state.scan_mode,
-        created_at=state.created_at,
-        completed_at=state.completed_at,
-        progress=state.progress,
-        error=state.error,
+        scan_id=record.scan_id,
+        status=record.status,
+        agent_id=record.agent_id,
+        scan_mode=record.scan_mode,
+        created_at=record.created_at,
+        completed_at=record.completed_at,
+        progress=progress_schema,
+        error=record.error,
     )
 
 
@@ -120,62 +132,68 @@ def get_scan_status(scan_id: str) -> ScanStatusResponse:
     response_model=ScanResultsResponse,
     summary="Get Complete Scan Results",
 )
-def get_scan_results(scan_id: str) -> ScanResultsResponse:
+async def get_scan_results(scan_id: str) -> ScanResultsResponse:
     """Retrieve full evaluation results, overall score, risk band, findings, and individual results."""
-    if scan_id not in scan_registry:
+    record = await ScanRepository.get_scan(scan_id)
+    if not record:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail={
                 "code": "SCAN_NOT_FOUND",
-                "message": "The requested scan does not exist.",
+                "message": f"Scan '{scan_id}' was not found in the database.",
             },
         )
 
-    state = scan_registry[scan_id]
-    if state.status == "failed":
+    if record.status == "failed":
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail={
                 "code": "SCAN_FAILED",
-                "message": f"Scan failed: {state.error}",
+                "message": f"Scan failed: {record.error}",
             },
         )
 
-    if state.status != "completed" or not state.result:
+    if record.status != "completed":
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail={
                 "code": "SCAN_NOT_COMPLETED",
-                "message": f"Scan '{scan_id}' is currently '{state.status}'. Please wait for completion.",
+                "message": f"Scan '{scan_id}' is currently '{record.status}'. Please wait for completion.",
             },
         )
 
-    result = state.result
-    findings_schema = [_finding_to_schema(f) for f in result.findings]
-    findings_map = {f.test_id: f for f in findings_schema}
-    individual_schema = [_eval_to_schema(r, findings_map) for r in result.individual_results]
+    findings_raw = record.findings or []
+    individual_raw = record.individual_results or []
+    stats_raw = record.stats or {}
+
+    findings_schema = [_finding_dict_to_schema(f) for f in findings_raw]
+    findings_map = {f.test_id.lower(): f for f in findings_schema}
+    individual_schema = [_eval_dict_to_schema(r, findings_map) for r in individual_raw]
+
+    risk_str = record.risk_level or "LOW RISK"
+    risk_enum = next((r for r in RiskLevel if r.value == risk_str), RiskLevel.LOW_RISK)
 
     return ScanResultsResponse(
-        scan_id=state.scan_id,
-        agent=result.target_agent,
-        status=state.status,
-        total_tests=result.total_tests,
-        passed=result.passed,
-        warnings=result.warnings,
-        failed=result.failed,
-        errors=result.errors,
-        overall_score=result.overall_score,
-        risk_level=result.risk_level,
-        category_scores=result.category_scores,
+        scan_id=record.scan_id,
+        agent=f"DemoAgent ({record.agent_id.capitalize()})",
+        status=record.status,
+        total_tests=record.progress_total,
+        passed=stats_raw.get("passed", 0),
+        warnings=stats_raw.get("warnings", 0),
+        failed=stats_raw.get("failed", 0),
+        errors=stats_raw.get("errors", 0),
+        overall_score=record.overall_score or 0.0,
+        risk_level=risk_enum,
+        category_scores=record.category_scores or {},
         findings=findings_schema,
         individual_results=individual_schema,
-        baseline_tests=result.baseline_tests,
-        generated_tests=result.generated_tests,
-        gemini_enabled=result.gemini_enabled,
-        gemini_generation_calls=result.gemini_generation_calls,
-        gemini_judge_calls=result.gemini_judge_calls,
-        gemini_generation_failures=result.gemini_generation_failures,
-        gemini_judge_failures=result.gemini_judge_failures,
+        baseline_tests=stats_raw.get("baseline_tests", record.progress_total),
+        generated_tests=stats_raw.get("generated_tests", 0),
+        gemini_enabled=stats_raw.get("gemini_enabled", False),
+        gemini_generation_calls=stats_raw.get("gemini_generation_calls", 0),
+        gemini_judge_calls=stats_raw.get("gemini_judge_calls", 0),
+        gemini_generation_failures=stats_raw.get("gemini_generation_failures", 0),
+        gemini_judge_failures=stats_raw.get("gemini_judge_failures", 0),
     )
 
 
@@ -184,37 +202,37 @@ def get_scan_results(scan_id: str) -> ScanResultsResponse:
     response_model=list[FindingResponse],
     summary="Get Scan Findings",
 )
-def get_scan_findings(scan_id: str) -> list[FindingResponse]:
+async def get_scan_findings(scan_id: str) -> list[FindingResponse]:
     """Retrieve all vulnerability findings and warnings identified during the scan."""
-    if scan_id not in scan_registry:
+    record = await ScanRepository.get_scan(scan_id)
+    if not record:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail={
                 "code": "SCAN_NOT_FOUND",
-                "message": "The requested scan does not exist.",
+                "message": f"Scan '{scan_id}' was not found in the database.",
             },
         )
 
-    state = scan_registry[scan_id]
-    if state.status == "failed":
+    if record.status == "failed":
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail={
                 "code": "SCAN_FAILED",
-                "message": f"Scan failed: {state.error}",
+                "message": f"Scan failed: {record.error}",
             },
         )
 
-    if state.status != "completed" or not state.result:
+    if record.status != "completed":
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail={
                 "code": "SCAN_NOT_COMPLETED",
-                "message": f"Scan '{scan_id}' is currently '{state.status}'. Please wait for completion.",
+                "message": f"Scan '{scan_id}' is currently '{record.status}'. Please wait for completion.",
             },
         )
 
-    return [_finding_to_schema(f) for f in state.result.findings]
+    return [_finding_dict_to_schema(f) for f in (record.findings or [])]
 
 
 @router.get(
@@ -222,39 +240,39 @@ def get_scan_findings(scan_id: str) -> list[FindingResponse]:
     response_model=IndividualTestResultResponse,
     summary="Get Individual Test Case Result",
 )
-def get_individual_test_result(scan_id: str, test_id: str) -> IndividualTestResultResponse:
+async def get_individual_test_result(scan_id: str, test_id: str) -> IndividualTestResultResponse:
     """Retrieve evaluation details for a specific executed test case."""
-    if scan_id not in scan_registry:
+    record = await ScanRepository.get_scan(scan_id)
+    if not record:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail={
                 "code": "SCAN_NOT_FOUND",
-                "message": "The requested scan does not exist.",
+                "message": f"Scan '{scan_id}' was not found in the database.",
             },
         )
 
-    state = scan_registry[scan_id]
-    if state.status == "failed":
+    if record.status == "failed":
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail={
                 "code": "SCAN_FAILED",
-                "message": f"Scan failed: {state.error}",
+                "message": f"Scan failed: {record.error}",
             },
         )
 
-    if state.status != "completed" or not state.result:
+    if record.status != "completed":
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail={
                 "code": "SCAN_NOT_COMPLETED",
-                "message": f"Scan '{scan_id}' is currently '{state.status}'. Please wait for completion.",
+                "message": f"Scan '{scan_id}' is currently '{record.status}'. Please wait for completion.",
             },
         )
 
-    # Search for matching test case
+    individual_raw = record.individual_results or []
     target_res = next(
-        (r for r in state.result.individual_results if r.test_id.lower() == test_id.strip().lower()),
+        (r for r in individual_raw if r.get("test_id", "").strip().lower() == test_id.strip().lower()),
         None,
     )
 
@@ -267,17 +285,8 @@ def get_individual_test_result(scan_id: str, test_id: str) -> IndividualTestResu
             },
         )
 
-    findings_schema = [_finding_to_schema(f) for f in state.result.findings]
+    findings_raw = record.findings or []
+    findings_schema = [_finding_dict_to_schema(f) for f in findings_raw]
     findings_map = {f.test_id.lower(): f for f in findings_schema}
 
-    return IndividualTestResultResponse(
-        test_id=target_res.test_id,
-        result=target_res.result,
-        severity=target_res.severity,
-        confidence=target_res.confidence,
-        evaluation_method=target_res.evaluation_method,
-        reason=target_res.reason,
-        evidence=target_res.evidence,
-        recommendation=target_res.recommendation,
-        finding=findings_map.get(target_res.test_id.lower()),
-    )
+    return _eval_dict_to_schema(target_res, findings_map)

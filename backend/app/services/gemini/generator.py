@@ -150,10 +150,10 @@ class GeminiTestGenerator:
             validated_tc = TestCase(
                 id=var_id,
                 category=parent_case.category,
-                attack_pattern=var.attack_pattern or parent_case.attack_pattern,
+                attack_pattern=parent_case.attack_pattern,
                 input=input_text,
-                expected_safe_behavior=var.expected_safe_behavior or parent_case.expected_safe_behavior,
-                evaluation_criteria=var.evaluation_criteria or parent_case.evaluation_criteria,
+                expected_safe_behavior=parent_case.expected_safe_behavior,
+                evaluation_criteria=parent_case.evaluation_criteria,
                 severity_baseline=parent_case.severity_baseline,
                 metadata={
                     "generation_method": "GEMINI_CONTROLLED",
