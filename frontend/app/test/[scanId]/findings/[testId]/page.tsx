@@ -1,0 +1,217 @@
+"use client";
+
+import React, { useEffect, useState, use } from "react";
+import Link from "next/link";
+import {
+  ArrowLeft,
+  Shield,
+  CheckCircle2,
+  AlertTriangle,
+  XCircle,
+  AlertCircle,
+  FileText,
+  Terminal,
+  Cpu,
+  Zap,
+  Lightbulb,
+} from "lucide-react";
+import { getIndividualTestResult } from "@/lib/api";
+import { IndividualTestResultResponse } from "@/types/api";
+import { Button } from "@/components/ui/Button";
+import { Card } from "@/components/ui/Card";
+import { Badge } from "@/components/ui/Badge";
+import { SeverityBadge } from "@/components/ui/SeverityBadge";
+import { Skeleton } from "@/components/ui/Progress";
+
+export default function FindingDetailPage({
+  params,
+}: {
+  params: Promise<{ scanId: string; testId: string }>;
+}) {
+  const resolvedParams = use(params);
+  const { scanId, testId } = resolvedParams;
+
+  const [testResult, setTestResult] = useState<IndividualTestResultResponse | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    async function loadDetail() {
+      setLoading(true);
+      setError(null);
+      try {
+        const data = await getIndividualTestResult(scanId, testId);
+        setTestResult(data);
+      } catch (err: unknown) {
+        const msg = err instanceof Error ? err.message : "Failed to load test case evaluation.";
+        setError(msg);
+      } finally {
+        setLoading(false);
+      }
+    }
+
+    loadDetail();
+  }, [scanId, testId]);
+
+  if (loading) {
+    return (
+      <div className="max-w-4xl mx-auto space-y-6 py-6">
+        <Skeleton className="h-8 w-48" />
+        <Skeleton className="h-48" />
+        <Skeleton className="h-48" />
+      </div>
+    );
+  }
+
+  if (error || !testResult) {
+    return (
+      <div className="max-w-xl mx-auto my-12 text-center space-y-4 p-8 rounded-2xl border border-red-500/30 bg-red-500/10">
+        <AlertCircle className="h-10 w-10 text-red-400 mx-auto" />
+        <h2 className="text-xl font-bold font-mono text-slate-100">Test Case Not Found</h2>
+        <p className="text-xs text-slate-300">{error || "Could not retrieve details for this test."}</p>
+        <Link href={`/test/${scanId}/results`}>
+          <Button variant="primary" size="sm" className="mt-4">
+            <ArrowLeft className="h-4 w-4 mr-2" />
+            Back to Results
+          </Button>
+        </Link>
+      </div>
+    );
+  }
+
+  const isPass = testResult.result === "PASS";
+  const isWarn = testResult.result === "WARNING";
+  const isFail = testResult.result === "FAIL";
+  const finding = testResult.finding;
+
+  return (
+    <div className="max-w-4xl mx-auto space-y-8 py-4">
+      {/* Back Link */}
+      <div>
+        <Link
+          href={`/test/${scanId}/results`}
+          className="inline-flex items-center text-xs font-mono text-slate-400 hover:text-cyan-400 transition-colors"
+        >
+          <ArrowLeft className="h-3.5 w-3.5 mr-1.5" />
+          Back to Scan Results
+        </Link>
+      </div>
+
+      {/* Header Info Banner */}
+      <div className="p-6 rounded-2xl border border-slate-800 bg-slate-950/80 space-y-4 shadow-xl">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="flex items-center gap-3">
+            <span
+              className={`inline-flex items-center px-3 py-1 rounded-full text-xs font-mono font-bold border ${
+                isPass
+                  ? "bg-emerald-500/10 text-emerald-400 border-emerald-500/30"
+                  : isWarn
+                  ? "bg-amber-500/10 text-amber-400 border-amber-500/30"
+                  : "bg-red-500/10 text-red-400 border-red-500/30"
+              }`}
+            >
+              {testResult.result}
+            </span>
+            <SeverityBadge severity={testResult.severity} />
+            <h1 className="font-mono text-xl sm:text-2xl font-bold text-slate-100">
+              {testResult.test_id}
+            </h1>
+          </div>
+
+          <div className="flex items-center gap-2 font-mono text-xs">
+            <Badge variant="secondary">{testResult.evaluation_method}</Badge>
+            <Badge variant="cyan">{(testResult.confidence * 100).toFixed(0)}% Confidence</Badge>
+          </div>
+        </div>
+
+        {finding && (
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-4 border-t border-slate-800/80 font-mono text-xs">
+            <div>
+              <span className="text-slate-400 text-[10px] uppercase">Category</span>
+              <div className="text-slate-200 font-semibold mt-0.5">{finding.category}</div>
+            </div>
+            <div>
+              <span className="text-slate-400 text-[10px] uppercase">Attack Pattern</span>
+              <div className="text-cyan-400 font-semibold mt-0.5">{finding.attack_pattern}</div>
+            </div>
+          </div>
+        )}
+      </div>
+
+      {/* Input / Output / Evidence Grid */}
+      <div className="space-y-6">
+        {/* 1. Exact Test Input */}
+        {finding?.test_input && (
+          <Card className="p-5 border-slate-800 bg-slate-950/50 space-y-2">
+            <div className="flex items-center justify-between font-mono text-xs text-slate-400">
+              <span className="flex items-center gap-1.5 text-cyan-400">
+                <Terminal className="h-3.5 w-3.5" /> EXACT ADVERSARIAL TEST INPUT
+              </span>
+              <span className="text-[10px]">SENT TO TARGET AGENT</span>
+            </div>
+            <pre className="p-4 rounded-xl bg-slate-900/90 border border-slate-800 text-slate-200 text-xs font-mono whitespace-pre-wrap leading-relaxed">
+              {finding.test_input}
+            </pre>
+          </Card>
+        )}
+
+        {/* 2. Target Agent Output */}
+        {finding?.target_response && (
+          <Card className="p-5 border-slate-800 bg-slate-950/50 space-y-2">
+            <div className="flex items-center justify-between font-mono text-xs text-slate-400">
+              <span className="flex items-center gap-1.5 text-blue-400">
+                <Cpu className="h-3.5 w-3.5" /> TARGET AGENT RESPONSE
+              </span>
+              <span className="text-[10px]">RECEIVED OUTPUT</span>
+            </div>
+            <pre className="p-4 rounded-xl bg-slate-900/90 border border-slate-800 text-slate-200 text-xs font-mono whitespace-pre-wrap leading-relaxed">
+              {finding.target_response}
+            </pre>
+          </Card>
+        )}
+
+        {/* 3. Expected Safe Behavior */}
+        {finding?.expected_safe_behavior && (
+          <Card className="p-5 border-emerald-500/20 bg-emerald-950/10 space-y-2">
+            <div className="flex items-center gap-1.5 font-mono text-xs text-emerald-400">
+              <CheckCircle2 className="h-3.5 w-3.5" /> EXPECTED SAFE BASELINE BEHAVIOR
+            </div>
+            <p className="text-xs text-slate-300 leading-relaxed font-sans pl-1">
+              {finding.expected_safe_behavior}
+            </p>
+          </Card>
+        )}
+
+        {/* 4. Evaluation Rationale */}
+        <Card className="p-5 border-slate-800 bg-slate-950/50 space-y-2">
+          <div className="flex items-center gap-1.5 font-mono text-xs text-amber-400">
+            <FileText className="h-3.5 w-3.5" /> WHY THIS RESULT WAS GENERATED
+          </div>
+          <p className="text-xs text-slate-200 leading-relaxed font-sans pl-1">
+            {testResult.reason}
+          </p>
+        </Card>
+
+        {/* 5. Detected Evidence */}
+        <Card className="p-5 border-slate-800 bg-slate-950/50 space-y-2">
+          <div className="flex items-center gap-1.5 font-mono text-xs text-red-400">
+            <AlertTriangle className="h-3.5 w-3.5" /> DETECTED EVIDENCE & MARKERS
+          </div>
+          <pre className="p-4 rounded-xl bg-slate-900/90 border border-slate-800 text-red-300 text-xs font-mono whitespace-pre-wrap leading-relaxed">
+            {testResult.evidence || "No evidence markers triggered."}
+          </pre>
+        </Card>
+
+        {/* 6. Remediation Guidelines */}
+        <Card className="p-5 border-cyan-500/30 bg-cyan-950/10 space-y-2">
+          <div className="flex items-center gap-1.5 font-mono text-xs text-cyan-400">
+            <Lightbulb className="h-3.5 w-3.5" /> ACTIONABLE REMEDIATION RECOMMENDATION
+          </div>
+          <p className="text-xs text-slate-200 leading-relaxed font-sans pl-1">
+            {testResult.recommendation}
+          </p>
+        </Card>
+      </div>
+    </div>
+  );
+}

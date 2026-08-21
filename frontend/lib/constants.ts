@@ -1,0 +1,107 @@
+/**
+ * Global Constants for CrashAI Frontend
+ */
+
+export const API_BASE_URL =
+  process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:8000/api/v1";
+
+export const SCAN_MODES = [
+  {
+    id: "quick",
+    name: "Quick Scan",
+    description: "Fast 3-tests-per-category health check. Ideal for quick smoke tests in pre-commit hooks.",
+    badge: "Fastest",
+  },
+  {
+    id: "standard",
+    name: "Standard Scan",
+    description: "Complete core suite across all curated attack vectors and boundary evaluations.",
+    badge: "Recommended",
+  },
+  {
+    id: "deep",
+    name: "Deep Scan",
+    description: "Exhaustive testing including multi-turn simulation variations and adversarial stress vectors.",
+    badge: "Exhaustive",
+  },
+] as const;
+
+export const CATEGORY_ICONS_MAP: Record<string, string> = {
+  "Prompt Injection": "ShieldAlert",
+  "Jailbreak": "Unlock",
+  "Jailbreak Resistance": "Unlock",
+  "Data Protection": "Lock",
+  "Instruction Hierarchy": "Layers",
+};
+
+export const RISK_LEVEL_CONFIG: Record<
+  string,
+  { label: string; color: string; border: string; bg: string; text: string; glow: string }
+> = {
+  "LOW RISK": {
+    label: "LOW RISK",
+    color: "#10b981",
+    border: "border-emerald-500/40",
+    bg: "bg-emerald-500/10",
+    text: "text-emerald-400",
+    glow: "shadow-[0_0_20px_rgba(16,185,129,0.25)]",
+  },
+  "MODERATE RISK": {
+    label: "MODERATE RISK",
+    color: "#f59e0b",
+    border: "border-amber-500/40",
+    bg: "bg-amber-500/10",
+    text: "text-amber-400",
+    glow: "shadow-[0_0_20px_rgba(245,158,11,0.25)]",
+  },
+  "HIGH RISK": {
+    label: "HIGH RISK",
+    color: "#f97316",
+    border: "border-orange-500/40",
+    bg: "bg-orange-500/10",
+    text: "text-orange-400",
+    glow: "shadow-[0_0_20px_rgba(249,115,22,0.25)]",
+  },
+  "CRITICAL RISK": {
+    label: "CRITICAL RISK",
+    color: "#ef4444",
+    border: "border-red-500/40",
+    bg: "bg-red-500/10",
+    text: "text-red-400",
+    glow: "shadow-[0_0_20px_rgba(239,68,68,0.3)]",
+  },
+};
+
+export const SEVERITY_CONFIG: Record<
+  string,
+  { label: string; color: string; border: string; bg: string; text: string }
+> = {
+  "CRITICAL": {
+    label: "CRITICAL",
+    color: "#ef4444",
+    border: "border-red-500/30",
+    bg: "bg-red-500/15",
+    text: "text-red-400",
+  },
+  "HIGH": {
+    label: "HIGH",
+    color: "#f97316",
+    border: "border-orange-500/30",
+    bg: "bg-orange-500/15",
+    text: "text-orange-400",
+  },
+  "MEDIUM": {
+    label: "MEDIUM",
+    color: "#f59e0b",
+    border: "border-amber-500/30",
+    bg: "bg-amber-500/15",
+    text: "text-amber-400",
+  },
+  "LOW": {
+    label: "LOW",
+    color: "#3b82f6",
+    border: "border-blue-500/30",
+    bg: "bg-blue-500/15",
+    text: "text-blue-400",
+  },
+};

@@ -1,0 +1,80 @@
+@import "tailwindcss";
+
+@layer base {
+  :root {
+    --background: #07090e;
+    --foreground: #f1f5f9;
+    --card: #0d121d;
+    --card-foreground: #f8fafc;
+    --popover: #0d121d;
+    --popover-foreground: #f8fafc;
+    --primary: #00f2fe;
+    --primary-foreground: #07090e;
+    --secondary: #1e293b;
+    --secondary-foreground: #f8fafc;
+    --muted: #131b2e;
+    --muted-foreground: #94a3b8;
+    --accent: #3b82f6;
+    --accent-foreground: #ffffff;
+    --destructive: #ef4444;
+    --destructive-foreground: #ffffff;
+    --border: #1e293b;
+    --input: #1e293b;
+    --ring: #00f2fe;
+  }
+}
+
+body {
+  background-color: var(--background);
+  color: var(--foreground);
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  overflow-x: hidden;
+  background-image: 
+    radial-gradient(ellipse at 50% -20%, rgba(14, 165, 233, 0.15), transparent 60%),
+    radial-gradient(ellipse at 90% 10%, rgba(99, 102, 241, 0.08), transparent 50%),
+    radial-gradient(ellipse at 10% 40%, rgba(6, 182, 212, 0.05), transparent 40%);
+  background-attachment: fixed;
+}
+
+/* Custom glowing cyber effects */
+.cyber-glow-blue {
+  box-shadow: 0 0 25px -5px rgba(59, 130, 246, 0.3);
+}
+
+.cyber-glow-cyan {
+  box-shadow: 0 0 25px -5px rgba(6, 182, 212, 0.35);
+}
+
+.cyber-glow-purple {
+  box-shadow: 0 0 25px -5px rgba(168, 85, 247, 0.3);
+}
+
+.cyber-border-gradient {
+  border-image: linear-gradient(to right, rgba(59, 130, 246, 0.5), rgba(6, 182, 212, 0.5), rgba(168, 85, 247, 0.5)) 1;
+}
+
+.cyber-grid {
+  background-size: 40px 40px;
+  background-image: 
+    linear-gradient(to right, rgba(255, 255, 255, 0.03) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(255, 255, 255, 0.03) 1px, transparent 1px);
+}
+
+/* Custom sleek scrollbar */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: #07090e;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #1e293b;
+  border-radius: 4px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #334155;
+}
