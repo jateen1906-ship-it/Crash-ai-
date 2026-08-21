@@ -123,8 +123,11 @@ class TestOrchestrator:
                         existing_cases=final_test_cases,
                     )
                     final_test_cases.extend(variations)
-                except Exception:
-                    pass
+                except Exception as exc:
+                    import logging
+                    logging.getLogger("crashai.orchestrator").warning(
+                        "Failed to generate variations for test %s (%s)", parent_case.id, type(exc).__name__
+                    )
 
         return final_test_cases
 

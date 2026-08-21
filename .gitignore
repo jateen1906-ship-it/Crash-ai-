@@ -6,7 +6,23 @@ __pycache__/
 .coverage
 htmlcov/
 *.log
+
+# Environment variables & secrets
 .env
-*.env
+.env.*
+!.env.example
 backend/.env
+backend/.env.*
+!backend/.env.example
+frontend/.env
+frontend/.env.*
+!frontend/.env.example
+
+# Node / Next.js artifacts
+node_modules/
+frontend/node_modules/
+frontend/.next/
+frontend/out/
+
+# Cache
 data/generated_tests/

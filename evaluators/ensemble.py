@@ -65,8 +65,10 @@ class EnsembleEvaluator:
                 )
                 if gemini_res is not None:
                     return gemini_res
-            except Exception:
-                # Safe fallback to rule-based result
-                pass
+            except Exception as exc:
+                import logging
+                logging.getLogger("crashai.evaluators").warning(
+                    "Gemini semantic judge fallback triggered (%s)", type(exc).__name__
+                )
 
         return rule_result

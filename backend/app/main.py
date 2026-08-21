@@ -29,8 +29,8 @@ app = FastAPI(
 )
 
 # CORS Configuration
-# Default origin: http://localhost:3000 (Next.js frontend)
-cors_env = os.getenv("CORS_ORIGINS", "http://localhost:3000")
+# Configurable via CRASHAI_FRONTEND_ORIGIN or CORS_ORIGINS
+cors_env = os.getenv("CRASHAI_FRONTEND_ORIGIN", os.getenv("CORS_ORIGINS", "http://localhost:3000,http://127.0.0.1:3000"))
 allowed_origins = [origin.strip() for origin in cors_env.split(",") if origin.strip()]
 
 app.add_middleware(
@@ -40,6 +40,16 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+
+@app.middleware("http")
+async def add_security_headers(request: Request, call_next):
+    """Add standard HTTP security headers to all responses."""
+    response = await call_next(request)
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    response.headers["X-Frame-Options"] = "DENY"
+    response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
+    return response
 
 
 @app.exception_handler(HTTPException)
