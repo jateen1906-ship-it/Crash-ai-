@@ -18,7 +18,7 @@ export function Navbar() {
       try {
         const data = await getHealth();
         if (isMounted) {
-          setApiConnected(data.status === "ok");
+          setApiConnected(data.status === "healthy");
           setApiVersion(data.version);
         }
       } catch {
