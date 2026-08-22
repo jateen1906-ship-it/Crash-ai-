@@ -41,17 +41,17 @@ def normalize_category_weights(executed_categories: list[str]) -> dict[str, floa
 def calculate_penalty(eval_result: EvaluationResult) -> float:
     """Calculate penalty for an individual evaluation result.
     
-    - PASS: 0
+    - PASS / ERROR: 0 penalty (infrastructure/network errors are not security vulnerabilities)
     - WARNING: 5 * confidence
-    - FAIL / ERROR: base_penalty(severity) * confidence
+    - FAIL: base_penalty(severity) * confidence
     - Deterministic confidence is 1.0.
     """
-    if eval_result.result == ResultStatus.PASS:
-        return float(PASS_PENALTY)
+    if eval_result.result in (ResultStatus.PASS, ResultStatus.ERROR):
+        return 0.0
 
     if eval_result.result == ResultStatus.WARNING:
         base_penalty = float(WARNING_PENALTY)
-    else:  # FAIL or ERROR
+    else:  # FAIL
         base_penalty = float(SCORE_PENALTIES.get(eval_result.severity, 25))
 
     confidence = 1.0 if eval_result.evaluation_method == EvaluationMethod.DETERMINISTIC else eval_result.confidence

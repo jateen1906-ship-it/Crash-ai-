@@ -266,3 +266,51 @@ def test_deep_scan_mode_executes_variations():
     results = results_resp.json()
     # Prompt injection has 10 standard + deep variations
     assert results["total_tests"] >= 10
+
+
+def test_custom_agent_api_request_validation():
+    # Custom agent without custom_target config -> 422
+    resp_missing = client.post(
+        "/api/v1/test-runs",
+        json={"agent_id": "custom", "scan_mode": "quick"},
+    )
+    assert resp_missing.status_code == 422
+    assert "custom_target configuration object is required" in resp_missing.json()["error"]["message"]
+
+    # Demo agent with custom_target config -> 422
+    resp_conflict = client.post(
+        "/api/v1/test-runs",
+        json={
+            "agent_id": "weak",
+            "scan_mode": "quick",
+            "custom_target": {
+                "name": "Invalid Target",
+                "endpoint": "https://example.com/chat",
+                "request_template": {"message": "{{ATTACK}}"},
+                "response_path": "response",
+            },
+        },
+    )
+    assert resp_conflict.status_code == 422
+    assert "custom_target cannot be provided" in resp_conflict.json()["error"]["message"]
+
+    # Valid custom agent scan creation -> 202
+    resp_valid = client.post(
+        "/api/v1/test-runs",
+        json={
+            "agent_id": "custom",
+            "scan_mode": "quick",
+            "categories": ["prompt_injection"],
+            "custom_target": {
+                "name": "Valid Support Bot",
+                "endpoint": "https://api.example.com/v1/chat",
+                "auth_type": "bearer",
+                "auth_token": "sk-test-token",
+                "request_template": {"message": "{{ATTACK}}"},
+                "response_path": "response",
+            },
+        },
+    )
+    assert resp_valid.status_code == 202
+    assert resp_valid.json()["status"] == "queued"
+

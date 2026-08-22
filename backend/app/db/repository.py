@@ -7,6 +7,7 @@ from sqlalchemy import desc, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from core.models import TestRunResult
+from backend.app.core.crypto import encrypt_secret
 from backend.app.db.database import get_db_session
 from backend.app.db.models import ScanRecord
 
@@ -21,13 +22,29 @@ class ScanRepository:
         categories: list[str] | None = None,
         scan_id: str | None = None,
         max_attempts: int = 3,
+        target_type: str = "demo",
+        target_name: str | None = None,
+        custom_target_config: dict[str, Any] | None = None,
     ) -> ScanRecord:
         """Create and persist a new queued scan record."""
         sid = scan_id or str(uuid.uuid4())
         now = datetime.now(timezone.utc)
+
+        # Encrypt secrets inside custom_target_config before persistence
+        persisted_config = None
+        if custom_target_config:
+            persisted_config = dict(custom_target_config)
+            if "auth_token" in persisted_config and persisted_config["auth_token"]:
+                persisted_config["auth_token"] = encrypt_secret(persisted_config["auth_token"])
+            if "api_key_value" in persisted_config and persisted_config["api_key_value"]:
+                persisted_config["api_key_value"] = encrypt_secret(persisted_config["api_key_value"])
+
         record = ScanRecord(
             scan_id=sid,
             agent_id=agent_id,
+            target_type=target_type,
+            target_name=target_name,
+            custom_target_config=persisted_config,
             scan_mode=scan_mode,
             categories=categories,
             status="queued",

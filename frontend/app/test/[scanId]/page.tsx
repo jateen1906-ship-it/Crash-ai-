@@ -118,8 +118,8 @@ export default function LiveTestPage({ params }: { params: Promise<{ scanId: str
           <div className="grid grid-cols-2 sm:grid-cols-3 gap-4 pb-6 border-b border-slate-800/80 font-mono text-xs">
             <div>
               <div className="text-slate-400 text-[10px] uppercase">Target Agent</div>
-              <div className="text-slate-200 font-bold mt-0.5">
-                {scanState?.agent_id ? `${scanState.agent_id.toUpperCase()} AGENT` : "Loading..."}
+              <div className="text-slate-200 font-bold mt-0.5 truncate">
+                {scanState?.target_name || (scanState?.agent_id ? `${scanState.agent_id.toUpperCase()} AGENT` : "Loading...")}
               </div>
             </div>
             <div>

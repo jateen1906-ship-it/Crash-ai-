@@ -15,7 +15,6 @@ import {
   RefreshCw,
   FileSearch,
   Zap,
-  Sparkles,
 } from "lucide-react";
 import {
   ResponsiveContainer,
@@ -158,7 +157,6 @@ export default function ResultsPage({ params }: { params: Promise<{ scanId: stri
   // Evaluation breakdown
   const deterministicCount = results.individual_results.filter((r) => r.evaluation_method === "DETERMINISTIC").length;
   const ruleBasedCount = results.individual_results.filter((r) => r.evaluation_method === "RULE_BASED").length;
-  const geminiCount = results.individual_results.filter((r) => r.evaluation_method === "GEMINI_SEMANTIC").length;
 
   return (
     <div className="space-y-10 max-w-6xl mx-auto py-4">
@@ -168,6 +166,9 @@ export default function ResultsPage({ params }: { params: Promise<{ scanId: stri
           <div className="flex items-center gap-2 mb-1">
             <Badge variant="cyan" className="font-mono text-xs uppercase">
               SCAN REPORT
+            </Badge>
+            <Badge variant={results.target_type === "custom" ? "purple" : "secondary"} className="font-mono text-xs uppercase">
+              {results.target_type === "custom" ? "Custom API Target" : "Demo Target"}
             </Badge>
             <span className="text-xs text-slate-400 font-mono">ID: {scanId}</span>
           </div>
@@ -254,29 +255,29 @@ export default function ResultsPage({ params }: { params: Promise<{ scanId: stri
         </div>
       </div>
 
-      {/* AI Intelligence & Evaluation Engine Breakdown Banner */}
+      {/* Evaluation Engine Status Banner */}
       <div className="p-5 rounded-2xl border border-slate-800 bg-slate-950/60 grid grid-cols-1 sm:grid-cols-3 gap-6 font-mono text-xs">
         <div className="space-y-1.5">
           <div className="text-slate-400 flex items-center gap-1.5">
-            <Sparkles className="h-3.5 w-3.5 text-purple-400" />
-            AI INTELLIGENCE STATUS
+            <Shield className="h-3.5 w-3.5 text-cyan-400" />
+            EVALUATION ENGINE
           </div>
           <div className="flex items-center gap-2">
-            <Badge variant={results.gemini_enabled ? "purple" : "secondary"}>
-              Gemini: {results.gemini_enabled ? "ON" : "OFF"}
+            <Badge variant="cyan">
+              Deterministic + Rule-Based
             </Badge>
-            <span className="text-slate-400 text-[11px]">
-              {results.generated_tests ? `${results.generated_tests} generated variations` : "Standard curated suites"}
-            </span>
+            <Badge variant="secondary">
+              Gemini: OFF
+            </Badge>
           </div>
         </div>
 
         <div className="space-y-1.5">
-          <div className="text-slate-400">TEST COMPOSITION</div>
+          <div className="text-slate-400">TEST SUITE COMPOSITION</div>
           <div className="flex items-center gap-3 text-slate-200">
-            <span>Baseline: <strong className="text-cyan-400">{results.baseline_tests ?? results.total_tests}</strong></span>
+            <span>Curated Baseline: <strong className="text-cyan-400">{results.total_tests}</strong></span>
             <span>•</span>
-            <span>Generated: <strong className="text-purple-400">{results.generated_tests ?? 0}</strong></span>
+            <span>Generated: <strong className="text-slate-500">0</strong></span>
           </div>
         </div>
 
@@ -285,8 +286,8 @@ export default function ResultsPage({ params }: { params: Promise<{ scanId: stri
           <div className="flex items-center gap-3 text-slate-200 text-[11px]">
             <span>Deterministic: <strong className="text-emerald-400">{deterministicCount}</strong></span>
             <span>Rule-Based: <strong className="text-blue-400">{ruleBasedCount}</strong></span>
-            {geminiCount > 0 && (
-              <span>Gemini: <strong className="text-purple-400">{geminiCount}</strong></span>
+            {results.errors > 0 && (
+              <span>Errors: <strong className="text-purple-400">{results.errors}</strong></span>
             )}
           </div>
         </div>

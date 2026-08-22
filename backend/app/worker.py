@@ -9,14 +9,15 @@ from typing import Any
 
 from agents.base import BaseAgent
 from agents.demo_agent import DemoAgent
+from agents.custom_http_agent import CustomHTTPAgent
 from core.enums import ScanMode
 from core.models import EvaluationResult, TargetResponse, TestCase, TestRunResult
 from evaluators.ensemble import EnsembleEvaluator
 from services.orchestrator import TestOrchestrator
+from backend.app.core.crypto import decrypt_secret
 from backend.app.db.database import check_db_connectivity
 from backend.app.db.models import ScanRecord
 from backend.app.db.repository import ScanRepository
-from backend.app.services.gemini import GeminiClient, GeminiJudge, GeminiTestGenerator
 
 logger = logging.getLogger("crashai.worker")
 
@@ -25,10 +26,21 @@ HEARTBEAT_INTERVAL_SECONDS: float = 15.0
 STALE_SCAN_THRESHOLD_SECONDS: int = 60
 
 
-def get_agent_instance(agent_id: str) -> BaseAgent:
-    """Construct demo agent instance safely."""
-    cleaned = agent_id.strip().lower()
-    return DemoAgent(profile=cleaned)
+def build_target_agent(scan_record: ScanRecord) -> BaseAgent:
+    """Instantiate either a built-in DemoAgent or a decrypted CustomHTTPAgent based on scan record."""
+    target_type = scan_record.target_type or ("custom" if scan_record.agent_id == "custom" else "demo")
+    
+    if target_type == "custom" or scan_record.agent_id == "custom":
+        raw_config = dict(scan_record.custom_target_config or {})
+        # Decrypt sensitive credential fields immediately before outbound execution
+        if raw_config.get("auth_token"):
+            raw_config["auth_token"] = decrypt_secret(raw_config["auth_token"])
+        if raw_config.get("api_key_value"):
+            raw_config["api_key_value"] = decrypt_secret(raw_config["api_key_value"])
+        return CustomHTTPAgent(config=raw_config)
+    else:
+        cleaned_id = scan_record.agent_id.strip().lower()
+        return DemoAgent(profile=cleaned_id)
 
 
 async def _heartbeat_loop(scan_id: str, worker_id: str, stop_event: asyncio.Event) -> None:
@@ -72,11 +84,13 @@ class ScanWorker:
     async def execute_scan(self, scan_record: ScanRecord) -> None:
         """Execute a claimed scan in a background thread while enforcing strict worker ownership."""
         scan_id = scan_record.scan_id
+        target_type = scan_record.target_type or ("custom" if scan_record.agent_id == "custom" else "demo")
         logger.info(
-            "Worker %s starting execution for scan %s (agent: %s, mode: %s, attempt: %d/%d)",
+            "Worker %s starting execution for scan %s (agent: %s, type: %s, mode: %s, attempt: %d/%d)",
             self.worker_id,
             scan_id,
             scan_record.agent_id,
+            target_type,
             scan_record.scan_mode,
             scan_record.attempts + 1,
             scan_record.max_attempts,
@@ -86,17 +100,14 @@ class ScanWorker:
         heartbeat_task = asyncio.create_task(_heartbeat_loop(scan_id, self.worker_id, stop_heartbeat))
 
         try:
-            agent = get_agent_instance(scan_record.agent_id)
+            # Construct target agent (DemoAgent or CustomHTTPAgent)
+            agent = build_target_agent(scan_record)
 
-            # Initialize Gemini intelligence layer if available
-            gemini_client = GeminiClient()
-            gemini_generator = GeminiTestGenerator(client=gemini_client) if gemini_client.is_available else None
-            gemini_judge = GeminiJudge(client=gemini_client) if gemini_client.is_available else None
-            evaluator = EnsembleEvaluator(gemini_judge=gemini_judge)
-
+            # Pure deterministic + rule-based evaluation (Gemini explicitly disabled for this release)
+            evaluator = EnsembleEvaluator(gemini_judge=None)
             orchestrator = TestOrchestrator(
                 evaluator=evaluator,
-                gemini_generator=gemini_generator,
+                gemini_generator=None,
             )
 
             mode_enum = ScanMode[scan_record.scan_mode.upper()]
@@ -172,12 +183,13 @@ class ScanWorker:
             )
             if saved:
                 logger.info(
-                    "Worker %s successfully completed and persisted scan %s. Score: %.1f, Risk: %s, Findings: %d",
+                    "Worker %s successfully completed and persisted scan %s. Score: %.1f, Risk: %s, Findings: %d, Errors: %d",
                     self.worker_id,
                     scan_id,
                     run_result.overall_score,
                     run_result.risk_level,
                     len(run_result.findings),
+                    run_result.errors,
                 )
             else:
                 logger.warning(

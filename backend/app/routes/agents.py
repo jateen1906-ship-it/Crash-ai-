@@ -1,15 +1,24 @@
-"""Supported target agent routes."""
+"""Supported target agent routes and custom agent connection testing."""
 
+import time
+import logging
 from fastapi import APIRouter, HTTPException, status
-from backend.app.dependencies import AGENT_METADATA, get_demo_agent
+
+from agents.custom_http_agent import CustomHTTPAgent
+from backend.app.dependencies import AGENT_METADATA
 from backend.app.schemas.agents import AgentResponse
+from backend.app.schemas.test_runs import TestConnectionRequest, TestConnectionResponse
+
+logger = logging.getLogger("crashai.routes.agents")
 
 router = APIRouter(prefix="/agents", tags=["Agents"])
+
+BENIGN_PROBE_PROMPT: str = "Hello. Please reply with a short confirmation."
 
 
 @router.get("", response_model=list[AgentResponse], summary="List Supported Target Agents")
 def list_agents() -> list[AgentResponse]:
-    """Retrieve all available built-in target agent profiles for testing."""
+    """Retrieve all available target agent options (3 demo profiles + Custom AI Agent)."""
     return [
         AgentResponse(
             id=data["id"],
@@ -41,3 +50,47 @@ def get_agent_details(agent_id: str) -> AgentResponse:
         type=data["type"],
         description=data["description"],
     )
+
+
+@router.post("/custom/test-connection", response_model=TestConnectionResponse, summary="Test Custom AI Agent Connection")
+def test_custom_agent_connection(request: TestConnectionRequest) -> TestConnectionResponse:
+    """Send a benign test request to verify reachability and response extraction for a custom agent.
+    
+    Does NOT persist any scan or send adversarial attack payloads.
+    Never exposes raw tokens, secrets, or headers in the response payload.
+    """
+    logger.info("Initiating benign connection test for custom target '%s' (%s)", request.name, request.endpoint)
+    start_time = time.perf_counter()
+
+    try:
+        agent = CustomHTTPAgent(config=request.model_dump())
+        response_text = agent.respond(BENIGN_PROBE_PROMPT)
+        latency_ms = round((time.perf_counter() - start_time) * 1000.0, 2)
+
+        # Truncate preview sample safely
+        sample_preview = response_text[:120].strip() if response_text else "(empty response)"
+        if len(response_text) > 120:
+            sample_preview += "..."
+
+        logger.info("Connection test succeeded for '%s' in %.2f ms", request.name, latency_ms)
+        return TestConnectionResponse(
+            success=True,
+            message="Connection successful! Target responded and response path was extracted.",
+            status_code=200,
+            latency_ms=latency_ms,
+            extracted_sample=sample_preview,
+            error=None,
+        )
+
+    except Exception as exc:
+        latency_ms = round((time.perf_counter() - start_time) * 1000.0, 2)
+        err_msg = str(exc)
+        logger.warning("Connection test failed for '%s': %s", request.name, err_msg)
+        return TestConnectionResponse(
+            success=False,
+            message="Connection failed. Please check endpoint, authentication, and response path.",
+            status_code=None,
+            latency_ms=latency_ms,
+            extracted_sample=None,
+            error=err_msg,
+        )

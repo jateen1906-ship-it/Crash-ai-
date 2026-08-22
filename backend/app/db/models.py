@@ -23,6 +23,9 @@ class ScanRecord(Base):
 
     scan_id: Mapped[str] = mapped_column(String(64), primary_key=True, index=True)
     agent_id: Mapped[str] = mapped_column(String(64), nullable=False)
+    target_type: Mapped[str] = mapped_column(String(32), default="demo", index=True)
+    target_name: Mapped[str | None] = mapped_column(String(128), nullable=True)
+    custom_target_config: Mapped[dict | None] = mapped_column(JSON, nullable=True)
     scan_mode: Mapped[str] = mapped_column(String(32), nullable=False)
     categories: Mapped[list | None] = mapped_column(JSON, nullable=True)
     status: Mapped[str] = mapped_column(String(32), default="queued", index=True)

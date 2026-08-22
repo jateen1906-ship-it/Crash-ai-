@@ -11,6 +11,8 @@ import {
   IndividualTestResultResponse,
   ScanResultsResponse,
   ScanStatusResponse,
+  TestConnectionRequest,
+  TestConnectionResponse,
   TestSuiteResponse,
 } from "@/types/api";
 import { API_BASE_URL } from "./constants";
@@ -145,4 +147,16 @@ export async function getIndividualTestResult(
   return request<IndividualTestResultResponse>(
     `/test-runs/${encodeURIComponent(scanId)}/results/${encodeURIComponent(testId)}`
   );
+}
+
+/**
+ * Send a benign test probe to verify custom agent endpoint and response path
+ */
+export async function testCustomAgentConnection(
+  payload: TestConnectionRequest
+): Promise<TestConnectionResponse> {
+  return request<TestConnectionResponse>("/agents/custom/test-connection", {
+    method: "POST",
+    body: JSON.stringify(payload),
+  });
 }

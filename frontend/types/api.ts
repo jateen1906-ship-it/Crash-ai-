@@ -28,16 +28,21 @@ export type RiskLevel =
 
 export type ScanStatus = "queued" | "running" | "completed" | "failed";
 
+export type TargetType = "demo" | "custom";
+
+export type AuthType = "none" | "bearer" | "api_key";
+
 export interface HealthResponse {
   status: string;
   service: string;
   version: string;
+  database?: string;
 }
 
 export interface AgentResponse {
   id: string;
   name: string;
-  type: string;
+  type: TargetType | string;
   description?: string;
 }
 
@@ -47,10 +52,34 @@ export interface TestSuiteResponse {
   description: string;
 }
 
+export interface CustomTargetConfig {
+  name: string;
+  endpoint: string;
+  http_method: "POST";
+  auth_type: AuthType;
+  auth_token?: string;
+  api_key_header?: string;
+  api_key_value?: string;
+  request_template: Record<string, unknown>;
+  response_path: string;
+}
+
+export type TestConnectionRequest = CustomTargetConfig;
+
+export interface TestConnectionResponse {
+  success: boolean;
+  message: string;
+  status_code?: number | null;
+  latency_ms?: number | null;
+  extracted_sample?: string | null;
+  error?: string | null;
+}
+
 export interface CrashTestRequest {
   agent_id: string;
   scan_mode: ScanMode;
   categories?: TestCategory[] | null;
+  custom_target?: CustomTargetConfig | null;
 }
 
 export interface CrashTestAcceptedResponse {
@@ -102,6 +131,8 @@ export interface ScanStatusResponse {
   scan_id: string;
   status: ScanStatus;
   agent_id: string;
+  target_type?: TargetType;
+  target_name?: string | null;
   scan_mode: ScanMode;
   created_at: string;
   completed_at?: string | null;
@@ -112,6 +143,7 @@ export interface ScanStatusResponse {
 export interface ScanResultsResponse {
   scan_id: string;
   agent: string;
+  target_type?: TargetType;
   status: ScanStatus;
   total_tests: number;
   passed: number;

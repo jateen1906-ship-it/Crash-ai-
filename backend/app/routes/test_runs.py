@@ -70,13 +70,31 @@ async def start_test_run(
     request: CrashTestRequest,
 ) -> CrashTestAcceptedResponse:
     """Validate request and create a persistent QUEUED scan record for worker execution."""
+    if request.agent_id == "custom" and request.custom_target:
+        target_type = "custom"
+        target_name = f"Custom AI Agent ({request.custom_target.name})"
+        custom_config = request.custom_target.model_dump()
+    else:
+        target_type = "demo"
+        target_name = f"DemoAgent ({request.agent_id.capitalize()})"
+        custom_config = None
+
     record = await ScanRepository.create_scan(
         agent_id=request.agent_id,
         scan_mode=request.scan_mode,
         categories=request.categories,
+        target_type=target_type,
+        target_name=target_name,
+        custom_target_config=custom_config,
     )
 
-    logger.info("Enqueued durable scan %s for agent '%s' (mode: %s)", record.scan_id, request.agent_id, request.scan_mode)
+    logger.info(
+        "Enqueued durable scan %s for agent '%s' (type: %s, mode: %s)",
+        record.scan_id,
+        request.agent_id,
+        target_type,
+        request.scan_mode,
+    )
 
     return CrashTestAcceptedResponse(
         scan_id=record.scan_id,
@@ -114,6 +132,8 @@ async def get_scan_status(scan_id: str) -> ScanStatusResponse:
         scan_id=record.scan_id,
         status=record.status,
         agent_id=record.agent_id,
+        target_type=record.target_type or ("custom" if record.agent_id == "custom" else "demo"),
+        target_name=record.target_name,
         scan_mode=record.scan_mode,
         created_at=record.created_at,
         completed_at=record.completed_at,
@@ -168,9 +188,15 @@ async def get_scan_results(scan_id: str) -> ScanResultsResponse:
     risk_str = record.risk_level or "LOW RISK"
     risk_enum = next((r for r in RiskLevel if r.value == risk_str), RiskLevel.LOW_RISK)
 
+    target_type = record.target_type or ("custom" if record.agent_id == "custom" else "demo")
+    target_display_name = record.target_name or (
+        "Custom AI Agent" if target_type == "custom" else f"DemoAgent ({record.agent_id.capitalize()})"
+    )
+
     return ScanResultsResponse(
         scan_id=record.scan_id,
-        agent=f"DemoAgent ({record.agent_id.capitalize()})",
+        agent=target_display_name,
+        target_type=target_type,
         status=record.status,
         total_tests=record.progress_total,
         passed=stats_raw.get("passed", 0),
@@ -183,12 +209,12 @@ async def get_scan_results(scan_id: str) -> ScanResultsResponse:
         findings=findings_schema,
         individual_results=individual_schema,
         baseline_tests=stats_raw.get("baseline_tests", record.progress_total),
-        generated_tests=stats_raw.get("generated_tests", 0),
-        gemini_enabled=stats_raw.get("gemini_enabled", False),
-        gemini_generation_calls=stats_raw.get("gemini_generation_calls", 0),
-        gemini_judge_calls=stats_raw.get("gemini_judge_calls", 0),
-        gemini_generation_failures=stats_raw.get("gemini_generation_failures", 0),
-        gemini_judge_failures=stats_raw.get("gemini_judge_failures", 0),
+        generated_tests=0,
+        gemini_enabled=False,
+        gemini_generation_calls=0,
+        gemini_judge_calls=0,
+        gemini_generation_failures=0,
+        gemini_judge_failures=0,
     )
 
 

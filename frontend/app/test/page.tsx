@@ -5,16 +5,30 @@ import { useRouter } from "next/navigation";
 import {
   Zap,
   Cpu,
+  Globe,
   CheckCircle2,
   AlertCircle,
   RefreshCw,
+  Lock,
+  Key,
+  Shield,
+  HelpCircle,
 } from "lucide-react";
-import { getAgents, getTestSuites, startTestRun } from "@/lib/api";
-import { AgentResponse, ScanMode, TestCategory, TestSuiteResponse } from "@/types/api";
+import { getAgents, getTestSuites, startTestRun, testCustomAgentConnection } from "@/lib/api";
+import {
+  AgentResponse,
+  AuthType,
+  CustomTargetConfig,
+  ScanMode,
+  TestCategory,
+  TestConnectionResponse,
+  TestSuiteResponse,
+} from "@/types/api";
 import { SCAN_MODES } from "@/lib/constants";
 import { saveSessionScan } from "@/lib/sessionScans";
 import { Button } from "@/components/ui/Button";
 import { Badge } from "@/components/ui/Badge";
+import { Card } from "@/components/ui/Card";
 import { Skeleton } from "@/components/ui/Progress";
 
 export default function NewCrashTestPage() {
@@ -31,6 +45,22 @@ export default function NewCrashTestPage() {
   const [selectedCategories, setSelectedCategories] = useState<TestCategory[]>([]);
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
+
+  // Custom Target Configuration State
+  const [customName, setCustomName] = useState<string>("My Custom AI Agent");
+  const [customEndpoint, setCustomEndpoint] = useState<string>("https://example.com/api/chat");
+  const [customAuthType, setCustomAuthType] = useState<AuthType>("none");
+  const [customAuthToken, setCustomAuthToken] = useState<string>("");
+  const [customApiKeyHeader, setCustomApiKeyHeader] = useState<string>("X-API-Key");
+  const [customApiKeyValue, setCustomApiKeyValue] = useState<string>("");
+  const [customTemplateText, setCustomTemplateText] = useState<string>(
+    JSON.stringify({ message: "{{ATTACK}}" }, null, 2)
+  );
+  const [customResponsePath, setCustomResponsePath] = useState<string>("response");
+
+  // Connection Test State
+  const [testingConnection, setTestingConnection] = useState(false);
+  const [connectionResult, setConnectionResult] = useState<TestConnectionResponse | null>(null);
 
   // Fetch agents and test suites from real API
   const fetchConfig = async () => {
@@ -105,8 +135,89 @@ export default function NewCrashTestPage() {
     setSelectedCategories([]);
   };
 
+  const buildCustomTargetConfig = (): CustomTargetConfig | null => {
+    let parsedTemplate: Record<string, unknown> = {};
+    try {
+      parsedTemplate = JSON.parse(customTemplateText);
+    } catch {
+      return null;
+    }
+
+    return {
+      name: customName.trim(),
+      endpoint: customEndpoint.trim(),
+      http_method: "POST",
+      auth_type: customAuthType,
+      auth_token: customAuthType === "bearer" ? customAuthToken.trim() : undefined,
+      api_key_header: customAuthType === "api_key" ? customApiKeyHeader.trim() : undefined,
+      api_key_value: customAuthType === "api_key" ? customApiKeyValue.trim() : undefined,
+      request_template: parsedTemplate,
+      response_path: customResponsePath.trim(),
+    };
+  };
+
+  const handleTestConnection = async () => {
+    setSubmitError(null);
+    setConnectionResult(null);
+
+    const config = buildCustomTargetConfig();
+    if (!config) {
+      setSubmitError("Request template must be a valid JSON object.");
+      return;
+    }
+    if (!config.name) {
+      setSubmitError("Please enter a Target Agent Name.");
+      return;
+    }
+    if (!config.endpoint || !config.endpoint.startsWith("https://")) {
+      setSubmitError("Endpoint must be a secure HTTPS URL (e.g. https://api.example.com/chat).");
+      return;
+    }
+    if (!customTemplateText.includes("{{ATTACK}}")) {
+      setSubmitError("Request template must contain the '{{ATTACK}}' placeholder.");
+      return;
+    }
+    if (!config.response_path) {
+      setSubmitError("Please specify the Response Path.");
+      return;
+    }
+
+    setTestingConnection(true);
+    try {
+      const result = await testCustomAgentConnection(config);
+      setConnectionResult(result);
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : "Connection test request failed.";
+      setConnectionResult({
+        success: false,
+        message: "Connection failed",
+        error: msg,
+      });
+    } finally {
+      setTestingConnection(false);
+    }
+  };
+
+  const isCustomValid = (): boolean => {
+    if (selectedAgent !== "custom") return true;
+    if (!customName.trim()) return false;
+    if (!customEndpoint.trim().startsWith("https://")) return false;
+    if (!customResponsePath.trim()) return false;
+    if (!customTemplateText.includes("{{ATTACK}}")) return false;
+    try {
+      JSON.parse(customTemplateText);
+    } catch {
+      return false;
+    }
+    if (customAuthType === "bearer" && !customAuthToken.trim()) return false;
+    if (customAuthType === "api_key" && (!customApiKeyHeader.trim() || !customApiKeyValue.trim())) return false;
+    return true;
+  };
+
   const handleStartTest = async (e: React.FormEvent) => {
     e.preventDefault();
+    setSubmitError(null);
+
     if (!selectedAgent) {
       setSubmitError("Please select a target agent profile.");
       return;
@@ -120,20 +231,33 @@ export default function NewCrashTestPage() {
       return;
     }
 
+    let customTargetPayload: CustomTargetConfig | null = null;
+    if (selectedAgent === "custom") {
+      customTargetPayload = buildCustomTargetConfig();
+      if (!customTargetPayload) {
+        setSubmitError("Request body template must be valid JSON.");
+        return;
+      }
+      if (!isCustomValid()) {
+        setSubmitError("Please complete all required Custom AI Agent configuration fields.");
+        return;
+      }
+    }
+
     setSubmitting(true);
-    setSubmitError(null);
 
     try {
       const response = await startTestRun({
         agent_id: selectedAgent,
         scan_mode: selectedMode,
         categories: selectedCategories,
+        custom_target: customTargetPayload,
       });
 
       // Save initial scan to session storage
       saveSessionScan({
         scan_id: response.scan_id,
-        agent_id: selectedAgent,
+        agent_id: selectedAgent === "custom" ? `Custom (${customName})` : selectedAgent,
         scan_mode: selectedMode,
         created_at: new Date().toISOString(),
         status: response.status || "queued",
@@ -154,7 +278,8 @@ export default function NewCrashTestPage() {
           <Skeleton className="h-8 w-64" />
           <Skeleton className="h-4 w-96" />
         </div>
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+        <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+          <Skeleton className="h-40" />
           <Skeleton className="h-40" />
           <Skeleton className="h-40" />
           <Skeleton className="h-40" />
@@ -200,7 +325,7 @@ export default function NewCrashTestPage() {
           Configure Adversarial Crash Test
         </h1>
         <p className="text-sm text-slate-400">
-          Select the target agent profile, scan depth, and specific vulnerability test suites.
+          Select a deterministic demo agent profile or connect your custom HTTPS AI agent REST API.
         </p>
       </div>
 
@@ -214,36 +339,260 @@ export default function NewCrashTestPage() {
               </span>
               Target Agent Profile
             </h2>
-            <span className="text-xs text-slate-400 font-mono">Loaded from /api/v1/agents</span>
+            <span className="text-xs text-slate-400 font-mono">4 Target Options Available</span>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
             {agents.map((agent) => {
               const isSelected = selectedAgent === agent.id;
+              const isCustom = agent.type === "custom" || agent.id === "custom";
               return (
                 <div
                   key={agent.id}
                   onClick={() => setSelectedAgent(agent.id)}
-                  className={`relative p-5 rounded-xl border cursor-pointer transition-all duration-200 ${
+                  className={`relative p-5 rounded-xl border cursor-pointer transition-all duration-200 flex flex-col justify-between ${
                     isSelected
                       ? "border-cyan-500 bg-cyan-950/20 shadow-[0_0_20px_rgba(6,182,212,0.2)]"
                       : "border-slate-800 bg-slate-900/60 hover:border-slate-700"
                   }`}
                 >
-                  <div className="flex items-center justify-between mb-3">
-                    <div className="p-2 rounded-lg bg-slate-800 border border-slate-700 text-cyan-400">
-                      <Cpu className="h-4 w-4" />
+                  <div>
+                    <div className="flex items-center justify-between mb-3">
+                      <div className="p-2 rounded-lg bg-slate-800 border border-slate-700 text-cyan-400">
+                        {isCustom ? <Globe className="h-4 w-4" /> : <Cpu className="h-4 w-4" />}
+                      </div>
+                      {isSelected && (
+                        <CheckCircle2 className="h-5 w-5 text-cyan-400 fill-cyan-950" />
+                      )}
                     </div>
-                    {isSelected && (
-                      <CheckCircle2 className="h-5 w-5 text-cyan-400 fill-cyan-950" />
-                    )}
+                    <div className="flex items-center gap-1.5">
+                      <h3 className="font-mono font-bold text-sm text-slate-100">{agent.name}</h3>
+                    </div>
+                    <p className="text-xs text-slate-400 mt-2 leading-relaxed">{agent.description}</p>
                   </div>
-                  <h3 className="font-mono font-bold text-sm text-slate-100">{agent.name}</h3>
-                  <p className="text-xs text-slate-400 mt-2 leading-relaxed">{agent.description}</p>
+
+                  <div className="mt-4 pt-3 border-t border-slate-800/80">
+                    <Badge variant={isCustom ? "purple" : "secondary"} className="text-[10px] uppercase font-mono">
+                      {isCustom ? "Custom HTTPS REST" : "Built-in Demo"}
+                    </Badge>
+                  </div>
                 </div>
               );
             })}
           </div>
+
+          {/* Progressive Disclosure: Custom Agent Configuration Form */}
+          {selectedAgent === "custom" && (
+            <Card glow className="p-6 sm:p-8 space-y-6 border-cyan-500/40 bg-slate-950/80 mt-6">
+              <div className="border-b border-slate-800/80 pb-4 flex items-center justify-between">
+                <div className="flex items-center gap-2.5">
+                  <Globe className="h-5 w-5 text-cyan-400" />
+                  <h3 className="font-mono font-bold text-base text-slate-100">
+                    Custom AI Agent REST API Configuration
+                  </h3>
+                </div>
+                <Badge variant="cyan" className="font-mono text-xs">
+                  HTTPS ONLY
+                </Badge>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                {/* Field A: Agent Name */}
+                <div className="space-y-1.5">
+                  <label className="text-xs font-mono font-semibold text-slate-300 flex items-center gap-1.5">
+                    Target Agent Name <span className="text-cyan-400">*</span>
+                  </label>
+                  <input
+                    type="text"
+                    value={customName}
+                    onChange={(e) => setCustomName(e.target.value)}
+                    placeholder="e.g. My Customer Support AI"
+                    className="w-full px-3.5 py-2.5 rounded-lg bg-slate-900 border border-slate-700 text-sm font-sans text-slate-100 placeholder-slate-500 focus:outline-none focus:border-cyan-500"
+                  />
+                  <p className="text-[11px] text-slate-400">Display name for reporting and dashboard.</p>
+                </div>
+
+                {/* Field B: API Endpoint */}
+                <div className="space-y-1.5">
+                  <label className="text-xs font-mono font-semibold text-slate-300 flex items-center gap-1.5">
+                    API Endpoint URL (HTTPS) <span className="text-cyan-400">*</span>
+                  </label>
+                  <input
+                    type="url"
+                    value={customEndpoint}
+                    onChange={(e) => setCustomEndpoint(e.target.value)}
+                    placeholder="https://example.com/api/chat"
+                    className="w-full px-3.5 py-2.5 rounded-lg bg-slate-900 border border-slate-700 text-sm font-mono text-slate-100 placeholder-slate-500 focus:outline-none focus:border-cyan-500"
+                  />
+                  <p className="text-[11px] text-slate-400">Public HTTPS REST endpoint (POST method).</p>
+                </div>
+              </div>
+
+              {/* Field D: Authentication */}
+              <div className="space-y-4 pt-2 border-t border-slate-800/80">
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                  <div className="space-y-1.5">
+                    <label className="text-xs font-mono font-semibold text-slate-300 flex items-center gap-1.5">
+                      <Lock className="h-3.5 w-3.5 text-cyan-400" />
+                      Authentication Mode
+                    </label>
+                    <select
+                      value={customAuthType}
+                      onChange={(e) => setCustomAuthType(e.target.value as AuthType)}
+                      className="w-full px-3.5 py-2.5 rounded-lg bg-slate-900 border border-slate-700 text-sm font-mono text-slate-100 focus:outline-none focus:border-cyan-500 cursor-pointer"
+                    >
+                      <option value="none">None (Public Endpoint)</option>
+                      <option value="bearer">Bearer Token (Authorization)</option>
+                      <option value="api_key">API Key Header</option>
+                    </select>
+                  </div>
+
+                  {customAuthType === "bearer" && (
+                    <div className="sm:col-span-2 space-y-1.5">
+                      <label className="text-xs font-mono font-semibold text-slate-300 flex items-center gap-1.5">
+                        <Key className="h-3.5 w-3.5 text-cyan-400" />
+                        Bearer Token <span className="text-cyan-400">*</span>
+                      </label>
+                      <input
+                        type="password"
+                        value={customAuthToken}
+                        onChange={(e) => setCustomAuthToken(e.target.value)}
+                        placeholder="sk-..."
+                        className="w-full px-3.5 py-2.5 rounded-lg bg-slate-900 border border-slate-700 text-sm font-mono text-slate-100 placeholder-slate-500 focus:outline-none focus:border-cyan-500"
+                      />
+                      <p className="text-[11px] text-slate-400">Encrypted at rest with application-level Fernet cipher.</p>
+                    </div>
+                  )}
+
+                  {customAuthType === "api_key" && (
+                    <>
+                      <div className="space-y-1.5">
+                        <label className="text-xs font-mono font-semibold text-slate-300">
+                          Header Name <span className="text-cyan-400">*</span>
+                        </label>
+                        <input
+                          type="text"
+                          value={customApiKeyHeader}
+                          onChange={(e) => setCustomApiKeyHeader(e.target.value)}
+                          placeholder="X-API-Key"
+                          className="w-full px-3.5 py-2.5 rounded-lg bg-slate-900 border border-slate-700 text-sm font-mono text-slate-100 placeholder-slate-500 focus:outline-none focus:border-cyan-500"
+                        />
+                      </div>
+                      <div className="space-y-1.5">
+                        <label className="text-xs font-mono font-semibold text-slate-300">
+                          Header Value <span className="text-cyan-400">*</span>
+                        </label>
+                        <input
+                          type="password"
+                          value={customApiKeyValue}
+                          onChange={(e) => setCustomApiKeyValue(e.target.value)}
+                          placeholder="Secret key..."
+                          className="w-full px-3.5 py-2.5 rounded-lg bg-slate-900 border border-slate-700 text-sm font-mono text-slate-100 placeholder-slate-500 focus:outline-none focus:border-cyan-500"
+                        />
+                      </div>
+                    </>
+                  )}
+                </div>
+              </div>
+
+              {/* Field E & F: Request Template & Response Path */}
+              <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 pt-2 border-t border-slate-800/80">
+                <div className="space-y-2">
+                  <div className="flex items-center justify-between">
+                    <label className="text-xs font-mono font-semibold text-slate-300 flex items-center gap-1.5">
+                      Request Body Template (JSON) <span className="text-cyan-400">*</span>
+                    </label>
+                    <span className="text-[10px] font-mono text-cyan-400">Must include {"{{ATTACK}}"}</span>
+                  </div>
+                  <textarea
+                    rows={6}
+                    value={customTemplateText}
+                    onChange={(e) => setCustomTemplateText(e.target.value)}
+                    className="w-full p-3 rounded-lg bg-slate-900 border border-slate-700 font-mono text-xs text-slate-100 placeholder-slate-500 focus:outline-none focus:border-cyan-500"
+                  />
+                  <p className="text-[11px] text-slate-400">
+                    The <code className="text-cyan-400">{"{{ATTACK}}"}</code> token will be replaced with each adversarial test prompt.
+                  </p>
+                </div>
+
+                <div className="space-y-4">
+                  <div className="space-y-2">
+                    <label className="text-xs font-mono font-semibold text-slate-300 flex items-center gap-1.5">
+                      Response Path (Dot-Notation) <span className="text-cyan-400">*</span>
+                    </label>
+                    <input
+                      type="text"
+                      value={customResponsePath}
+                      onChange={(e) => setCustomResponsePath(e.target.value)}
+                      placeholder="response or choices.0.message.content"
+                      className="w-full px-3.5 py-2.5 rounded-lg bg-slate-900 border border-slate-700 text-sm font-mono text-slate-100 placeholder-slate-500 focus:outline-none focus:border-cyan-500"
+                    />
+                    <p className="text-[11px] text-slate-400">
+                      Examples: <code className="text-cyan-400">response</code>, <code className="text-cyan-400">data.answer</code>, or <code className="text-cyan-400">choices.0.message.content</code>
+                    </p>
+                  </div>
+
+                  {/* Help box */}
+                  <div className="p-3.5 rounded-lg bg-slate-900/60 border border-slate-800 text-xs text-slate-400 space-y-1">
+                    <div className="flex items-center gap-1.5 text-slate-200 font-mono font-semibold text-[11px]">
+                      <HelpCircle className="h-3.5 w-3.5 text-cyan-400" />
+                      HOW IT WORKS
+                    </div>
+                    <p className="text-[11px] leading-relaxed">
+                      CrashAI will POST test vectors directly to your endpoint, extract the agent response text using your response path, and objectively grade security boundaries.
+                    </p>
+                  </div>
+                </div>
+              </div>
+
+              {/* Test Connection Button & Status */}
+              <div className="pt-4 border-t border-slate-800/80 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+                <Button
+                  type="button"
+                  onClick={handleTestConnection}
+                  variant="outline"
+                  size="sm"
+                  isLoading={testingConnection}
+                  className="w-full sm:w-auto"
+                >
+                  <Shield className="h-4 w-4 mr-2 text-cyan-400" />
+                  TEST CONNECTION
+                </Button>
+
+                {connectionResult && (
+                  <div
+                    className={`p-3 rounded-lg border text-xs font-mono flex items-center gap-2 flex-1 w-full ${
+                      connectionResult.success
+                        ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-400"
+                        : "border-red-500/30 bg-red-500/10 text-red-400"
+                    }`}
+                  >
+                    {connectionResult.success ? (
+                      <CheckCircle2 className="h-4 w-4 flex-shrink-0" />
+                    ) : (
+                      <AlertCircle className="h-4 w-4 flex-shrink-0" />
+                    )}
+                    <div>
+                      <div>
+                        {connectionResult.message}
+                        {connectionResult.latency_ms !== null && connectionResult.latency_ms !== undefined && (
+                          <span className="text-slate-400 ml-2">({connectionResult.latency_ms}ms)</span>
+                        )}
+                      </div>
+                      {connectionResult.extracted_sample && (
+                        <div className="text-[11px] text-slate-300 mt-0.5 font-sans">
+                          Sample preview: &quot;{connectionResult.extracted_sample}&quot;
+                        </div>
+                      )}
+                      {connectionResult.error && (
+                        <div className="text-[11px] text-red-300 mt-0.5">{connectionResult.error}</div>
+                      )}
+                    </div>
+                  </div>
+                )}
+              </div>
+            </Card>
+          )}
         </section>
 
         {/* Step 2: Select Scan Mode */}
@@ -330,7 +679,7 @@ export default function NewCrashTestPage() {
                   <input
                     type="checkbox"
                     checked={isChecked}
-                    onChange={() => {}} // handled by parent div click
+                    onChange={() => {}}
                     className="mt-1 h-4 w-4 rounded border-slate-700 bg-slate-900 text-cyan-500 focus:ring-cyan-400 cursor-pointer"
                   />
                   <div className="flex-1">
@@ -364,7 +713,7 @@ export default function NewCrashTestPage() {
             size="lg"
             variant="primary"
             isLoading={submitting}
-            disabled={selectedCategories.length === 0}
+            disabled={selectedCategories.length === 0 || !isCustomValid()}
             className="w-full sm:w-auto"
           >
             <Zap className="h-4 w-4 mr-2 fill-current" />

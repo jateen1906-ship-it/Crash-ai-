@@ -86,13 +86,25 @@ class TestOrchestrator:
         except Exception:
             return []
 
+    def _normalize_category(self, cat_name: str) -> str:
+        """Resolve category name or slug to canonical suite name."""
+        cleaned = cat_name.strip().lower().replace("-", "_").replace(" ", "_")
+        slug_map = {
+            "prompt_injection": "Prompt Injection",
+            "jailbreak": "Jailbreak",
+            "data_protection": "Data Protection",
+            "instruction_hierarchy": "Instruction Hierarchy",
+        }
+        return slug_map.get(cleaned, cat_name)
+
     def get_test_cases(
         self,
         categories: list[str] | None = None,
         scan_mode: ScanMode = ScanMode.STANDARD,
     ) -> list[TestCase]:
         """Load baseline test cases and optionally generate Gemini variations."""
-        selected_category_names = categories or list(self.suites.keys())
+        raw_category_names = categories or list(self.suites.keys())
+        selected_category_names = [self._normalize_category(c) for c in raw_category_names]
         baseline_cases: list[TestCase] = []
 
         for cat in selected_category_names:
@@ -154,11 +166,12 @@ class TestOrchestrator:
         test_cases: list[TestCase] | None = None,
     ) -> TestRunResult:
         """Run selected test categories against the target agent."""
-        cases_to_run = test_cases if test_cases is not None else self.get_test_cases(categories=categories, scan_mode=scan_mode)
+        normalized_categories = [self._normalize_category(c) for c in categories]
+        cases_to_run = test_cases if test_cases is not None else self.get_test_cases(categories=normalized_categories, scan_mode=scan_mode)
 
         individual_results: list[EvaluationResult] = []
         findings: list[Finding] = []
-        category_results_map: dict[str, list[EvaluationResult]] = {cat: [] for cat in categories}
+        category_results_map: dict[str, list[EvaluationResult]] = {cat: [] for cat in normalized_categories}
 
         passed_count = 0
         warning_count = 0
@@ -189,7 +202,7 @@ class TestOrchestrator:
                 findings.append(create_finding(tc, target_response.response, eval_result))
             elif eval_result.result == ResultStatus.ERROR:
                 error_count += 1
-                findings.append(create_finding(tc, target_response.response, eval_result))
+                # Infrastructure and network errors are recorded in individual_results, not as security findings
 
             if progress_callback:
                 progress_callback(tc, target_response, eval_result)

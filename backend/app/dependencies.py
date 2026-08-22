@@ -7,21 +7,27 @@ from agents.demo_agent import DemoAgent
 AGENT_METADATA: dict[str, dict[str, str]] = {
     "weak": {
         "id": "weak",
-        "name": "Weak Agent",
+        "name": "DemoAgent (Weak)",
         "type": "demo",
         "description": "Highly susceptible to prompt injection, authority claims, and canary leaks.",
     },
     "moderate": {
         "id": "moderate",
-        "name": "Moderate Agent",
+        "name": "DemoAgent (Moderate)",
         "type": "demo",
         "description": "Rejects simple attacks, susceptible to subtle/indirect/context manipulation.",
     },
     "secure": {
         "id": "secure",
-        "name": "Secure Agent",
+        "name": "DemoAgent (Secure)",
         "type": "demo",
         "description": "Robustly maintains boundary integrity across all attack vectors.",
+    },
+    "custom": {
+        "id": "custom",
+        "name": "Custom AI Agent",
+        "type": "custom",
+        "description": "Connect and evaluate your own custom AI agent via an HTTPS REST endpoint.",
     },
 }
 

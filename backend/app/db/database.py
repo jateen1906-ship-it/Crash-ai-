@@ -65,7 +65,7 @@ def get_engine() -> AsyncEngine:
                 db_url,
                 echo=False,
                 poolclass=pool.NullPool,
-                connect_args={"check_same_thread": False},
+                connect_args={"check_same_thread": False, "timeout": 30.0},
             )
         else:
             _engine = create_async_engine(
