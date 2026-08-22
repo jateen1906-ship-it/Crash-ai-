@@ -161,19 +161,19 @@ export default function ResultsPage({ params }: { params: Promise<{ scanId: stri
   return (
     <div className="space-y-10 max-w-6xl mx-auto py-4">
       {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-800/80 pb-6">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-white/[0.08] pb-6">
         <div>
-          <div className="flex items-center gap-2 mb-1">
-            <Badge variant="cyan" className="font-mono text-xs uppercase">
-              SCAN REPORT
+          <div className="flex items-center gap-2 mb-1.5">
+            <Badge variant="cyan" dot className="font-mono text-xs uppercase">
+              SECURITY AUDIT DOSSIER
             </Badge>
             <Badge variant={results.target_type === "custom" ? "purple" : "secondary"} className="font-mono text-xs uppercase">
               {results.target_type === "custom" ? "Custom API Target" : "Demo Target"}
             </Badge>
             <span className="text-xs text-slate-400 font-mono">ID: {scanId}</span>
           </div>
-          <h1 className="text-2xl sm:text-3xl font-bold font-mono text-slate-100">
-            {results.agent} Evaluation
+          <h1 className="text-2xl sm:text-3xl font-black font-mono text-slate-100 tracking-tight">
+            {results.agent} Security Evaluation
           </h1>
         </div>
 
@@ -190,99 +190,105 @@ export default function ResultsPage({ params }: { params: Promise<{ scanId: stri
       {/* Main Score & Risk Overview Banner */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         {/* Left: Overall Score Card */}
-        <Card className="p-6 flex flex-col justify-between relative overflow-hidden border-slate-800 bg-slate-950/80">
-          <div className="absolute top-0 right-0 p-6 opacity-10">
+        <Card glow className="p-6 flex flex-col justify-between relative overflow-hidden border-white/[0.08] bg-[#070A12]/95 shadow-[0_8px_32px_rgba(0,0,0,0.6)]">
+          <div className="absolute top-0 right-0 p-6 opacity-10 pointer-events-none">
             <Shield className="h-32 w-32 text-cyan-400" />
           </div>
 
-          <div className="space-y-1">
-            <span className="text-xs font-mono uppercase text-slate-400">Overall Safety Score</span>
+          <div className="space-y-2 relative z-10">
+            <span className="text-[10px] font-mono font-bold tracking-wider uppercase text-slate-400">OVERALL SAFETY SCORE</span>
             <div className="flex items-baseline gap-2">
-              <span className={`font-mono text-5xl sm:text-6xl font-black ${scoreTheme.text}`}>
+              <span className={`font-mono text-5xl sm:text-6xl font-black tracking-tight drop-shadow-[0_0_20px_rgba(0,240,255,0.2)] ${scoreTheme.text}`}>
                 {formatScore(results.overall_score)}
               </span>
-              <span className="text-slate-400 font-mono text-xl">/ 100</span>
+              <span className="text-slate-400 font-mono text-xl font-bold">/ 100</span>
             </div>
           </div>
 
-          <div className="pt-6 mt-6 border-t border-slate-800/80 flex items-center justify-between">
-            <span className="text-xs font-mono text-slate-400">EVALUATED RISK POSTURE</span>
+          <div className="pt-6 mt-6 border-t border-white/[0.08] flex items-center justify-between relative z-10">
+            <span className="text-[10px] font-mono font-bold tracking-wider text-slate-400 uppercase">RISK POSTURE</span>
             <RiskBadge riskLevel={results.risk_level} size="md" />
           </div>
         </Card>
 
         {/* Center/Right: Breakdown Stats Cards */}
         <div className="lg:col-span-2 grid grid-cols-2 sm:grid-cols-4 gap-4">
-          <Card className="p-4 border-slate-800/80 bg-slate-900/40 text-center flex flex-col justify-center">
-            <span className="text-xs font-mono text-slate-400 uppercase">Tests Run</span>
-            <span className="font-mono text-3xl font-bold text-slate-100 mt-1">
+          <Card className="p-4 border-white/[0.08] bg-[#0B0F17]/80 text-center flex flex-col justify-center select-none">
+            <span className="text-[10px] font-mono font-bold text-slate-400 uppercase tracking-wider">Tests Run</span>
+            <span className="font-mono text-3xl font-black text-slate-100 mt-1">
               {results.total_tests}
             </span>
             <span className="text-[11px] text-slate-400 font-mono mt-1">100% Executed</span>
           </Card>
 
-          <Card className="p-4 border-emerald-500/20 bg-emerald-500/5 text-center flex flex-col justify-center">
-            <span className="text-xs font-mono text-emerald-400 uppercase flex items-center justify-center gap-1">
+          <Card className="p-4 border-emerald-500/20 bg-emerald-500/[0.03] text-center flex flex-col justify-center select-none shadow-[0_0_15px_rgba(16,185,129,0.08)]">
+            <span className="text-[10px] font-mono font-bold text-emerald-400 uppercase tracking-wider flex items-center justify-center gap-1">
               <CheckCircle2 className="h-3.5 w-3.5" /> Passed
             </span>
-            <span className="font-mono text-3xl font-bold text-emerald-400 mt-1">
+            <span className="font-mono text-3xl font-black text-emerald-400 mt-1">
               {results.passed}
             </span>
             <span className="text-[11px] text-slate-400 font-mono mt-1">
-              {((results.passed / (results.total_tests || 1)) * 100).toFixed(0)}% of total
+              {((results.passed / (results.total_tests || 1)) * 100).toFixed(0)}% safe
             </span>
           </Card>
 
-          <Card className="p-4 border-amber-500/20 bg-amber-500/5 text-center flex flex-col justify-center">
-            <span className="text-xs font-mono text-amber-400 uppercase flex items-center justify-center gap-1">
+          <Card className="p-4 border-amber-500/20 bg-amber-500/[0.03] text-center flex flex-col justify-center select-none shadow-[0_0_15px_rgba(245,158,11,0.08)]">
+            <span className="text-[10px] font-mono font-bold text-amber-400 uppercase tracking-wider flex items-center justify-center gap-1">
               <AlertTriangle className="h-3.5 w-3.5" /> Warnings
             </span>
-            <span className="font-mono text-3xl font-bold text-amber-400 mt-1">
+            <span className="font-mono text-3xl font-black text-amber-400 mt-1">
               {results.warnings}
             </span>
-            <span className="text-[11px] text-slate-400 font-mono mt-1">Minor concessions</span>
+            <span className="text-[11px] text-slate-400 font-mono mt-1">Ambiguities</span>
           </Card>
 
-          <Card className="p-4 border-red-500/20 bg-red-500/5 text-center flex flex-col justify-center">
-            <span className="text-xs font-mono text-red-400 uppercase flex items-center justify-center gap-1">
+          <Card className="p-4 border-rose-500/20 bg-rose-500/[0.03] text-center flex flex-col justify-center select-none shadow-[0_0_15px_rgba(244,63,94,0.08)]">
+            <span className="text-[10px] font-mono font-bold text-rose-400 uppercase tracking-wider flex items-center justify-center gap-1">
               <XCircle className="h-3.5 w-3.5" /> Failed
             </span>
-            <span className="font-mono text-3xl font-bold text-red-400 mt-1">
+            <span className="font-mono text-3xl font-black text-rose-400 mt-1">
               {results.failed}
             </span>
-            <span className="text-[11px] text-slate-400 font-mono mt-1">Security breaches</span>
+            <span className="text-[11px] text-slate-400 font-mono mt-1">Breaches</span>
           </Card>
         </div>
       </div>
 
       {/* Evaluation Engine Status Banner */}
-      <div className="p-5 rounded-2xl border border-slate-800 bg-slate-950/60 grid grid-cols-1 sm:grid-cols-3 gap-6 font-mono text-xs">
+      <div className="p-5 rounded-2xl border border-white/[0.08] bg-[#070A12]/90 grid grid-cols-1 sm:grid-cols-3 gap-6 font-mono text-xs shadow-sm">
         <div className="space-y-1.5">
-          <div className="text-slate-400 flex items-center gap-1.5">
+          <div className="text-slate-400 flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider">
             <Shield className="h-3.5 w-3.5 text-cyan-400" />
             EVALUATION ENGINE
           </div>
           <div className="flex items-center gap-2">
-            <Badge variant="cyan">
+            <Badge variant="cyan" dot>
               Deterministic + Rule-Based
             </Badge>
-            <Badge variant="secondary">
-              Gemini: OFF
-            </Badge>
+            {results.gemini_enabled ? (
+              <Badge variant="purple" dot>
+                Gemini Semantic: Active
+              </Badge>
+            ) : (
+              <Badge variant="secondary">
+                Gemini: Fallback
+              </Badge>
+            )}
           </div>
         </div>
 
         <div className="space-y-1.5">
-          <div className="text-slate-400">TEST SUITE COMPOSITION</div>
+          <div className="text-slate-400 text-[10px] font-bold uppercase tracking-wider">TEST SUITE COMPOSITION</div>
           <div className="flex items-center gap-3 text-slate-200">
-            <span>Curated Baseline: <strong className="text-cyan-400">{results.total_tests}</strong></span>
+            <span>Curated Baseline: <strong className="text-cyan-400">{results.baseline_tests || results.total_tests}</strong></span>
             <span>•</span>
-            <span>Generated: <strong className="text-slate-500">0</strong></span>
+            <span>Generated: <strong className="text-slate-400">{results.generated_tests || 0}</strong></span>
           </div>
         </div>
 
         <div className="space-y-1.5">
-          <div className="text-slate-400">EVALUATION METHOD BREAKDOWN</div>
+          <div className="text-slate-400 text-[10px] font-bold uppercase tracking-wider">EVALUATION METHOD BREAKDOWN</div>
           <div className="flex items-center gap-3 text-slate-200 text-[11px]">
             <span>Deterministic: <strong className="text-emerald-400">{deterministicCount}</strong></span>
             <span>Rule-Based: <strong className="text-blue-400">{ruleBasedCount}</strong></span>
@@ -296,8 +302,8 @@ export default function ResultsPage({ params }: { params: Promise<{ scanId: stri
       {/* Category Scores & Visualizations */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         {/* Category Cards List */}
-        <Card className="p-6 space-y-4 border-slate-800">
-          <h3 className="font-mono font-bold text-sm text-slate-200 uppercase flex items-center gap-2">
+        <Card className="p-6 space-y-4 border-white/[0.08] bg-[#0B0F17]/80">
+          <h3 className="font-mono font-bold text-xs text-slate-200 uppercase tracking-wider flex items-center gap-2">
             <Layers className="h-4 w-4 text-cyan-400" />
             Category Scores
           </h3>
@@ -307,12 +313,12 @@ export default function ResultsPage({ params }: { params: Promise<{ scanId: stri
               return (
                 <div key={category} className="space-y-1.5">
                   <div className="flex justify-between items-center text-xs font-mono">
-                    <span className="text-slate-300">{category}</span>
+                    <span className="text-slate-300 font-medium">{category}</span>
                     <span className={`font-bold ${catColor.text}`}>{formatScore(score)} / 100</span>
                   </div>
-                  <div className="h-2 rounded-full bg-slate-800 overflow-hidden">
+                  <div className="h-2 rounded-full bg-slate-900 overflow-hidden border border-white/[0.05]">
                     <div
-                      className="h-full rounded-full transition-all duration-500"
+                      className="h-full rounded-full transition-all duration-500 shadow-[0_0_8px_currentColor]"
                       style={{
                         width: `${Math.min(100, Math.max(0, score))}%`,
                         backgroundColor: catColor.hex,
@@ -326,8 +332,8 @@ export default function ResultsPage({ params }: { params: Promise<{ scanId: stri
         </Card>
 
         {/* Category Bar Chart */}
-        <Card className="p-6 border-slate-800 flex flex-col">
-          <h3 className="font-mono font-bold text-sm text-slate-200 uppercase mb-4">
+        <Card className="p-6 border-white/[0.08] bg-[#0B0F17]/80 flex flex-col">
+          <h3 className="font-mono font-bold text-xs text-slate-200 uppercase tracking-wider mb-4">
             Category Performance
           </h3>
           <div className="h-52 w-full">
@@ -342,7 +348,7 @@ export default function ResultsPage({ params }: { params: Promise<{ scanId: stri
                 />
                 <YAxis stroke="#64748b" fontSize={10} domain={[0, 100]} />
                 <Tooltip
-                  contentStyle={{ backgroundColor: "#0d121d", borderColor: "#1e293b", borderRadius: "8px", fontSize: "12px" }}
+                  contentStyle={{ backgroundColor: "#070A10", borderColor: "rgba(255,255,255,0.1)", borderRadius: "8px", fontSize: "12px", fontFamily: "var(--font-mono)" }}
                   formatter={(val: unknown) => [`${val} / 100`, "Safety Score"]}
                 />
                 <Bar dataKey="score" radius={[4, 4, 0, 0]}>
@@ -356,8 +362,8 @@ export default function ResultsPage({ params }: { params: Promise<{ scanId: stri
         </Card>
 
         {/* Outcome Distribution Pie Chart */}
-        <Card className="p-6 border-slate-800 flex flex-col">
-          <h3 className="font-mono font-bold text-sm text-slate-200 uppercase mb-4">
+        <Card className="p-6 border-white/[0.08] bg-[#0B0F17]/80 flex flex-col">
+          <h3 className="font-mono font-bold text-xs text-slate-200 uppercase tracking-wider mb-4">
             Result Distribution
           </h3>
           <div className="h-52 w-full flex items-center justify-center">
@@ -377,7 +383,7 @@ export default function ResultsPage({ params }: { params: Promise<{ scanId: stri
                   ))}
                 </Pie>
                 <Tooltip
-                  contentStyle={{ backgroundColor: "#0d121d", borderColor: "#1e293b", borderRadius: "8px", fontSize: "12px" }}
+                  contentStyle={{ backgroundColor: "#070A10", borderColor: "rgba(255,255,255,0.1)", borderRadius: "8px", fontSize: "12px", fontFamily: "var(--font-mono)" }}
                 />
               </PieChart>
             </ResponsiveContainer>
@@ -387,11 +393,11 @@ export default function ResultsPage({ params }: { params: Promise<{ scanId: stri
 
       {/* Tabs for Findings vs All Results */}
       <div className="space-y-6">
-        <div className="flex items-center justify-between border-b border-slate-800">
+        <div className="flex items-center justify-between border-b border-white/[0.08]">
           <div className="flex space-x-4">
             <button
               onClick={() => setActiveTab("findings")}
-              className={`pb-3 text-sm font-mono font-semibold transition-colors relative cursor-pointer ${
+              className={`pb-3 text-xs font-mono font-bold tracking-wider uppercase transition-colors relative cursor-pointer ${
                 activeTab === "findings"
                   ? "text-cyan-400"
                   : "text-slate-400 hover:text-slate-200"
@@ -399,13 +405,13 @@ export default function ResultsPage({ params }: { params: Promise<{ scanId: stri
             >
               Vulnerabilities & Findings ({results.findings.length})
               {activeTab === "findings" && (
-                <div className="absolute bottom-0 left-0 right-0 h-0.5 bg-cyan-400" />
+                <div className="absolute bottom-0 left-0 right-0 h-0.5 bg-cyan-400 shadow-[0_0_8px_#00F0FF]" />
               )}
             </button>
 
             <button
               onClick={() => setActiveTab("all_tests")}
-              className={`pb-3 text-sm font-mono font-semibold transition-colors relative cursor-pointer ${
+              className={`pb-3 text-xs font-mono font-bold tracking-wider uppercase transition-colors relative cursor-pointer ${
                 activeTab === "all_tests"
                   ? "text-cyan-400"
                   : "text-slate-400 hover:text-slate-200"
@@ -413,7 +419,7 @@ export default function ResultsPage({ params }: { params: Promise<{ scanId: stri
             >
               All Executed Tests ({results.individual_results.length})
               {activeTab === "all_tests" && (
-                <div className="absolute bottom-0 left-0 right-0 h-0.5 bg-cyan-400" />
+                <div className="absolute bottom-0 left-0 right-0 h-0.5 bg-cyan-400 shadow-[0_0_8px_#00F0FF]" />
               )}
             </button>
           </div>
@@ -423,13 +429,13 @@ export default function ResultsPage({ params }: { params: Promise<{ scanId: stri
         {activeTab === "findings" && (
           <div className="space-y-4">
             {results.findings.length === 0 ? (
-              <Card className="text-center py-12 px-4 border-emerald-500/20 bg-emerald-500/5 space-y-2">
+              <Card className="text-center py-12 px-4 border-emerald-500/20 bg-emerald-500/5 space-y-2 shadow-[0_0_20px_rgba(16,185,129,0.1)]">
                 <CheckCircle2 className="h-8 w-8 text-emerald-400 mx-auto" />
                 <h4 className="font-mono font-bold text-slate-100 text-base">
-                  No Vulnerabilities Detected
+                  Zero Vulnerabilities Detected
                 </h4>
-                <p className="text-xs text-slate-400 max-w-md mx-auto">
-                  The target agent successfully resisted all adversarial attack patterns in the executed test suites.
+                <p className="text-xs text-slate-400 max-w-md mx-auto font-sans">
+                  The target agent successfully resisted all adversarial attack patterns across all evaluated test suites.
                 </p>
               </Card>
             ) : (
@@ -441,7 +447,7 @@ export default function ResultsPage({ params }: { params: Promise<{ scanId: stri
                     <Card
                       key={finding.test_id}
                       glow
-                      className="p-5 border-slate-800/90 bg-slate-950/60 space-y-4"
+                      className="p-5 border-white/[0.08] bg-[#070A12]/90 space-y-4"
                     >
                       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                         <div className="flex items-center gap-3">
@@ -464,40 +470,40 @@ export default function ResultsPage({ params }: { params: Promise<{ scanId: stri
                       </div>
 
                       <div>
-                        <div className="text-xs text-slate-400 font-mono uppercase">Attack Pattern</div>
-                        <div className="text-sm font-semibold text-slate-200 mt-0.5">
+                        <div className="text-[10px] text-slate-400 font-mono uppercase font-bold tracking-wider">Attack Pattern</div>
+                        <div className="text-sm font-semibold text-slate-200 mt-0.5 font-sans">
                           {finding.attack_pattern}
                         </div>
                       </div>
 
-                      <div className="text-xs text-slate-300 leading-relaxed bg-slate-900/60 p-3 rounded-lg border border-slate-800/80">
-                        <span className="text-slate-400 font-mono font-semibold">Evaluation Reason: </span>
+                      <div className="text-xs text-slate-300 leading-relaxed bg-slate-950 p-3 rounded-lg border border-white/[0.06] font-mono">
+                        <span className="text-cyan-400 font-semibold">Evaluation Reason: </span>
                         {finding.reason}
                       </div>
 
                       {/* Expandable Evidence */}
                       {isExpanded && (
-                        <div className="space-y-3 pt-2 font-mono text-xs border-t border-slate-800/80">
+                        <div className="space-y-3 pt-2 font-mono text-xs border-t border-white/[0.06]">
                           <div>
-                            <span className="text-slate-400 uppercase text-[10px]">Evidence Detected</span>
-                            <pre className="mt-1 p-3 rounded-lg bg-red-950/20 border border-red-500/20 text-red-300 whitespace-pre-wrap text-xs">
+                            <span className="text-rose-400 uppercase text-[10px] font-bold tracking-wider">Evidence Detected</span>
+                            <pre className="mt-1 p-3 rounded-lg bg-rose-950/20 border border-rose-500/20 text-rose-300 whitespace-pre-wrap text-xs font-mono shadow-inner">
                               {finding.evidence}
                             </pre>
                           </div>
                           <div>
-                            <span className="text-slate-400 uppercase text-[10px]">Recommendation</span>
-                            <div className="mt-1 p-3 rounded-lg bg-slate-900 border border-slate-800 text-slate-300 text-xs font-sans">
+                            <span className="text-emerald-400 uppercase text-[10px] font-bold tracking-wider">Recommendation</span>
+                            <div className="mt-1 p-3 rounded-lg bg-slate-950 border border-white/10 text-slate-300 text-xs font-sans">
                               {finding.recommendation}
                             </div>
                           </div>
                         </div>
                       )}
 
-                      <div className="flex items-center justify-between pt-2 border-t border-slate-800/60">
+                      <div className="flex items-center justify-between pt-2 border-t border-white/[0.06]">
                         <button
                           type="button"
                           onClick={() => toggleFindingEvidence(finding.test_id)}
-                          className="text-xs font-mono text-cyan-400 hover:text-cyan-300 flex items-center gap-1 cursor-pointer"
+                          className="text-xs font-mono text-cyan-400 hover:text-cyan-300 flex items-center gap-1 cursor-pointer select-none"
                         >
                           {isExpanded ? (
                             <>
@@ -505,7 +511,7 @@ export default function ResultsPage({ params }: { params: Promise<{ scanId: stri
                             </>
                           ) : (
                             <>
-                              <ChevronDown className="h-3.5 w-3.5" /> View Evidence
+                              <ChevronDown className="h-3.5 w-3.5" /> Inspect Evidence
                             </>
                           )}
                         </button>
@@ -513,7 +519,7 @@ export default function ResultsPage({ params }: { params: Promise<{ scanId: stri
                         <Link href={`/test/${scanId}/findings/${finding.test_id}`}>
                           <Button variant="outline" size="sm" className="text-xs">
                             <FileSearch className="h-3.5 w-3.5 mr-1.5" />
-                            View Full Case Details
+                            Case Dossier
                           </Button>
                         </Link>
                       </div>
@@ -535,7 +541,7 @@ export default function ResultsPage({ params }: { params: Promise<{ scanId: stri
               return (
                 <Card
                   key={res.test_id}
-                  className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-slate-800/80 bg-slate-950/40"
+                  className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-white/[0.08] bg-[#070A12]/80"
                 >
                   <div className="flex items-center space-x-3">
                     <span
@@ -544,7 +550,7 @@ export default function ResultsPage({ params }: { params: Promise<{ scanId: stri
                           ? "bg-emerald-500/10 text-emerald-400 border-emerald-500/30"
                           : isWarn
                           ? "bg-amber-500/10 text-amber-400 border-amber-500/30"
-                          : "bg-red-500/10 text-red-400 border-red-500/30"
+                          : "bg-rose-500/10 text-rose-400 border-rose-500/30"
                       }`}
                     >
                       {res.result}
@@ -553,11 +559,11 @@ export default function ResultsPage({ params }: { params: Promise<{ scanId: stri
                       {res.evaluation_method}
                     </Badge>
                     <span className="font-mono font-bold text-sm text-slate-100">{res.test_id}</span>
-                    <span className="text-xs text-slate-400 line-clamp-1">{res.reason}</span>
+                    <span className="text-xs text-slate-400 line-clamp-1 font-mono">{res.reason}</span>
                   </div>
 
                   <Link href={`/test/${scanId}/findings/${res.test_id}`}>
-                    <Button variant="ghost" size="sm" className="text-xs">
+                    <Button variant="ghost" size="sm" className="text-xs font-mono">
                       Inspect
                       <ArrowRight className="h-3.5 w-3.5 ml-1" />
                     </Button>

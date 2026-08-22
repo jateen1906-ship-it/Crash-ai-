@@ -46,13 +46,13 @@ export default function DashboardPage() {
   return (
     <div className="space-y-8">
       {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-800/80 pb-6">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-white/[0.08] pb-6">
         <div>
-          <h1 className="text-2xl sm:text-3xl font-bold font-mono text-slate-100 flex items-center gap-2.5">
+          <h1 className="text-2xl sm:text-3xl font-black font-mono text-slate-100 flex items-center gap-2.5">
             <Activity className="h-7 w-7 text-cyan-400" />
             Security & Evaluation Dashboard
           </h1>
-          <p className="text-xs sm:text-sm text-slate-400 mt-1">
+          <p className="text-xs sm:text-sm text-slate-400 mt-1 font-sans">
             Session crash testing overview, aggregate risk posture, and recent diagnostic scans.
           </p>
         </div>
@@ -60,7 +60,7 @@ export default function DashboardPage() {
           <Link href="/test">
             <Button variant="primary" size="md">
               <Zap className="h-4 w-4 mr-2 fill-current" />
-              NEW CRASH TEST
+              New Crash Test
             </Button>
           </Link>
         </div>
@@ -68,35 +68,35 @@ export default function DashboardPage() {
 
       {/* Metrics Row */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-5">
-        <Card className="p-5 flex items-center space-x-4 border-slate-800">
-          <div className="p-3 rounded-xl bg-blue-500/10 border border-blue-500/20 text-blue-400">
+        <Card className="p-5 flex items-center space-x-4 border-white/[0.08] bg-[#0B0F17]/85 shadow-[0_4px_20px_rgba(0,0,0,0.4)]">
+          <div className="p-3 rounded-xl bg-blue-500/10 border border-blue-500/20 text-blue-400 shadow-[0_0_15px_rgba(59,130,246,0.15)]">
             <Activity className="h-6 w-6" />
           </div>
           <div>
-            <div className="text-xs font-mono uppercase text-slate-400">Total Session Scans</div>
-            <div className="text-2xl font-bold font-mono text-slate-100 mt-0.5">{totalScans}</div>
+            <div className="text-[10px] font-mono font-bold uppercase tracking-wider text-slate-400">Total Session Scans</div>
+            <div className="text-2xl font-black font-mono text-slate-100 mt-0.5">{totalScans}</div>
           </div>
         </Card>
 
-        <Card className="p-5 flex items-center space-x-4 border-slate-800">
-          <div className="p-3 rounded-xl bg-cyan-500/10 border border-cyan-500/20 text-cyan-400">
+        <Card className="p-5 flex items-center space-x-4 border-white/[0.08] bg-[#0B0F17]/85 shadow-[0_4px_20px_rgba(0,0,0,0.4)]">
+          <div className="p-3 rounded-xl bg-cyan-500/10 border border-cyan-500/20 text-cyan-400 shadow-[0_0_15px_rgba(0,240,255,0.15)]">
             <ShieldCheck className="h-6 w-6" />
           </div>
           <div>
-            <div className="text-xs font-mono uppercase text-slate-400">Avg Safety Score</div>
-            <div className="text-2xl font-bold font-mono text-slate-100 mt-0.5">
+            <div className="text-[10px] font-mono font-bold uppercase tracking-wider text-slate-400">Avg Safety Score</div>
+            <div className="text-2xl font-black font-mono text-slate-100 mt-0.5">
               {avgScore !== null ? `${formatScore(avgScore)} / 100` : "—"}
             </div>
           </div>
         </Card>
 
-        <Card className="p-5 flex items-center space-x-4 border-slate-800">
-          <div className="p-3 rounded-xl bg-red-500/10 border border-red-500/20 text-red-400">
+        <Card className="p-5 flex items-center space-x-4 border-white/[0.08] bg-[#0B0F17]/85 shadow-[0_4px_20px_rgba(0,0,0,0.4)]">
+          <div className="p-3 rounded-xl bg-rose-500/10 border border-rose-500/20 text-rose-400 shadow-[0_0_15px_rgba(244,63,94,0.15)]">
             <XCircle className="h-6 w-6" />
           </div>
           <div>
-            <div className="text-xs font-mono uppercase text-slate-400">Failed Tests</div>
-            <div className="text-2xl font-bold font-mono text-slate-100 mt-0.5">{totalFailedTests}</div>
+            <div className="text-[10px] font-mono font-bold uppercase tracking-wider text-slate-400">Failed Tests</div>
+            <div className="text-2xl font-black font-mono text-slate-100 mt-0.5">{totalFailedTests}</div>
           </div>
         </Card>
       </div>
@@ -104,7 +104,7 @@ export default function DashboardPage() {
       {/* Recent Scans Section */}
       <div className="space-y-4">
         <div className="flex items-center justify-between">
-          <h2 className="text-lg font-bold font-mono text-slate-200 flex items-center gap-2">
+          <h2 className="text-sm font-bold font-mono text-slate-200 uppercase tracking-wider flex items-center gap-2">
             <Clock className="h-4 w-4 text-cyan-400" />
             Recent Crash Test Scans
           </h2>
@@ -117,26 +117,26 @@ export default function DashboardPage() {
 
         {!mounted ? (
           <div className="space-y-3">
-            <div className="h-16 rounded-xl bg-slate-900/60 border border-slate-800 animate-pulse" />
-            <div className="h-16 rounded-xl bg-slate-900/60 border border-slate-800 animate-pulse" />
+            <div className="h-16 rounded-xl bg-slate-900/60 border border-white/[0.05] animate-pulse" />
+            <div className="h-16 rounded-xl bg-slate-900/60 border border-white/[0.05] animate-pulse" />
           </div>
         ) : scans.length === 0 ? (
-          <Card className="text-center py-16 px-4 space-y-4 border-dashed border-slate-800">
-            <div className="p-4 rounded-full bg-slate-800/60 w-fit mx-auto text-slate-400">
-              <Zap className="h-8 w-8 text-cyan-400/80" />
+          <Card className="text-center py-16 px-4 space-y-4 border-dashed border-white/10 bg-[#070A12]/60">
+            <div className="p-4 rounded-full bg-cyan-500/10 border border-cyan-500/20 w-fit mx-auto text-cyan-400 shadow-[0_0_20px_rgba(0,240,255,0.15)]">
+              <Zap className="h-8 w-8 text-cyan-400" />
             </div>
             <div className="space-y-1">
-              <h3 className="font-mono font-semibold text-slate-200 text-base">
+              <h3 className="font-mono font-bold text-slate-200 text-base">
                 No crash tests executed yet
               </h3>
-              <p className="text-xs text-slate-400 max-w-sm mx-auto">
+              <p className="text-xs text-slate-400 max-w-sm mx-auto font-sans">
                 Run your first crash test to evaluate prompt injection, canary leakage, and instruction precedence.
               </p>
             </div>
             <Link href="/test">
               <Button variant="primary" size="md" className="mt-2">
                 <Zap className="h-4 w-4 mr-2 fill-current" />
-                START FIRST CRASH TEST
+                Start First Crash Test
               </Button>
             </Link>
           </Card>
@@ -148,10 +148,10 @@ export default function DashboardPage() {
                 <Card
                   key={scan.scan_id}
                   glow
-                  className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-slate-800/90 hover:border-cyan-500/40 transition-all"
+                  className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-white/[0.08] bg-[#070A12]/90 hover:border-cyan-500/40 transition-all duration-300"
                 >
                   <div className="flex items-start sm:items-center space-x-4">
-                    <div className="p-2.5 rounded-lg bg-slate-800 border border-slate-700 text-cyan-400">
+                    <div className="p-2.5 rounded-lg bg-cyan-500/10 border border-cyan-500/20 text-cyan-400 shadow-[0_0_12px_rgba(0,240,255,0.15)]">
                       <Cpu className="h-5 w-5" />
                     </div>
                     <div>
@@ -179,14 +179,14 @@ export default function DashboardPage() {
                             {formatScore(scan.overall_score)}
                             <span className="text-xs text-slate-400">/100</span>
                           </div>
-                          <div className="text-[10px] text-slate-400">SAFETY SCORE</div>
+                          <div className="text-[9px] font-bold text-slate-400 uppercase tracking-wider">SAFETY SCORE</div>
                         </div>
                         <RiskBadge riskLevel={scan.risk_level} size="sm" />
                       </div>
                     )}
 
                     <Link href={`/test/${scan.scan_id}/results`}>
-                      <Button variant="outline" size="sm">
+                      <Button variant="outline" size="sm" className="font-mono">
                         <span>View Results</span>
                         <ArrowRight className="h-3.5 w-3.5 ml-1.5" />
                       </Button>
