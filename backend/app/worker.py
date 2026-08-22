@@ -1,4 +1,4 @@
-"""Durable background worker for executing queued CrashAI scans with transactional row claiming."""
+"""Durable background worker for executing queued CrashAI scans with non-blocking thread execution and independent heartbeat."""
 
 import asyncio
 import logging
@@ -19,6 +19,10 @@ from backend.app.services.gemini import GeminiClient, GeminiJudge, GeminiTestGen
 
 logger = logging.getLogger("crashai.worker")
 
+# Worker timing configuration
+HEARTBEAT_INTERVAL_SECONDS: float = 15.0
+STALE_SCAN_THRESHOLD_SECONDS: int = 60
+
 
 def get_agent_instance(agent_id: str) -> BaseAgent:
     """Construct demo agent instance safely."""
@@ -26,15 +30,37 @@ def get_agent_instance(agent_id: str) -> BaseAgent:
     return DemoAgent(profile=cleaned)
 
 
+async def _heartbeat_loop(scan_id: str, stop_event: asyncio.Event) -> None:
+    """Independent background heartbeat coroutine that runs periodically during scan execution."""
+    while not stop_event.is_set():
+        try:
+            # Wait for interval or stop event
+            try:
+                await asyncio.wait_for(stop_event.wait(), timeout=HEARTBEAT_INTERVAL_SECONDS)
+                break
+            except asyncio.TimeoutError:
+                pass
+
+            if stop_event.is_set():
+                break
+
+            await ScanRepository.update_heartbeat(scan_id)
+            logger.debug("Heartbeat updated for scan %s", scan_id)
+        except asyncio.CancelledError:
+            break
+        except Exception as exc:
+            logger.warning("Heartbeat update error on scan %s: %s", scan_id, exc)
+
+
 class ScanWorker:
-    """Autonomous worker that claims and processes queued scans durably."""
+    """Autonomous worker that claims and processes queued scans durably without event-loop blocking."""
 
     def __init__(self, worker_id: str = "worker-1"):
         self.worker_id = worker_id
         self._running = False
 
     async def execute_scan(self, scan_record: ScanRecord) -> None:
-        """Execute a single claimed scan record and update database state."""
+        """Execute a claimed scan in a background thread while maintaining an independent heartbeat."""
         scan_id = scan_record.scan_id
         logger.info(
             "Worker %s starting execution for scan %s (agent: %s, mode: %s, attempt: %d/%d)",
@@ -45,6 +71,9 @@ class ScanWorker:
             scan_record.attempts + 1,
             scan_record.max_attempts,
         )
+
+        stop_heartbeat = asyncio.Event()
+        heartbeat_task = asyncio.create_task(_heartbeat_loop(scan_id, stop_heartbeat))
 
         try:
             agent = get_agent_instance(scan_record.agent_id)
@@ -81,7 +110,7 @@ class ScanWorker:
                 nonlocal completed_count
                 completed_count += 1
                 percent = round((completed_count / total_tests) * 100.0, 2) if total_tests > 0 else 100.0
-                # Dispatch async DB progress and heartbeat update
+                # Dispatch async DB progress update back to the main event loop thread-safely
                 asyncio.run_coroutine_threadsafe(
                     ScanRepository.update_scan_progress(
                         scan_id=scan_id,
@@ -93,8 +122,9 @@ class ScanWorker:
                     loop,
                 )
 
-            # Run real orchestrator in worker
-            run_result: TestRunResult = orchestrator.run_categories(
+            # Run blocking orchestrator in a background thread to prevent event-loop blocking
+            run_result: TestRunResult = await asyncio.to_thread(
+                orchestrator.run_categories,
                 agent=agent,
                 categories=target_categories,
                 scan_mode=mode_enum,
@@ -115,6 +145,14 @@ class ScanWorker:
         except Exception as exc:
             logger.exception("Worker %s encountered error on scan %s: %s", self.worker_id, scan_id, exc)
             await ScanRepository.fail_scan(scan_id=scan_id, error_message=str(exc))
+        finally:
+            # Cleanly stop and await the independent heartbeat task
+            stop_heartbeat.set()
+            heartbeat_task.cancel()
+            try:
+                await heartbeat_task
+            except asyncio.CancelledError:
+                pass
 
     async def run_loop(self, poll_interval: float = 0.5) -> None:
         """Continuously poll and execute queued scans with heartbeat tracking."""
@@ -124,7 +162,7 @@ class ScanWorker:
             raise RuntimeError("Worker cannot connect to database on startup.")
 
         # Recover any stale jobs abandoned on startup
-        recovered = await ScanRepository.recover_stale_scans()
+        recovered = await ScanRepository.recover_stale_scans(stale_threshold_seconds=STALE_SCAN_THRESHOLD_SECONDS)
         if recovered:
             logger.warning("Worker %s recovered %d stale scans on startup: %s", self.worker_id, len(recovered), recovered)
 

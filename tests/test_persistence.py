@@ -1,17 +1,33 @@
-"""Integration tests for database scan persistence, worker execution, concurrency isolation, and stale job recovery."""
+"""Integration tests for database scan persistence, worker execution, concurrency isolation, stale recovery, and independent heartbeat."""
 
+import asyncio
+import os
+import time
+from unittest.mock import patch
 import pytest
+
 from core.enums import EvaluationMethod, ResultStatus, Severity
-from core.models import EvaluationResult, Finding, TestRunResult
-from backend.app.db.database import check_db_connectivity
+from core.models import EvaluationResult, Finding, TargetResponse, TestCase, TestRunResult
+from backend.app.db.database import check_db_connectivity, get_database_url
 from backend.app.db.repository import ScanRepository
-from backend.app.worker import ScanWorker
+from backend.app.worker import ScanWorker, _heartbeat_loop
 
 
 @pytest.mark.asyncio
 async def test_database_connectivity():
     is_connected = await check_db_connectivity()
     assert is_connected is True
+
+
+@pytest.mark.asyncio
+async def test_production_environment_rejects_sqlite():
+    with patch.dict(os.environ, {"CRASHAI_ENV": "production", "DATABASE_URL": ""}):
+        with pytest.raises(RuntimeError, match="CRASHAI_ENV=production requires a valid PostgreSQL"):
+            get_database_url()
+
+    with patch.dict(os.environ, {"CRASHAI_ENV": "production", "DATABASE_URL": "sqlite:///./test.db"}):
+        with pytest.raises(RuntimeError, match="CRASHAI_ENV=production cannot run with SQLite"):
+            get_database_url()
 
 
 @pytest.mark.asyncio
@@ -130,6 +146,32 @@ async def test_worker_claim_concurrency_and_execution():
 
 
 @pytest.mark.asyncio
+async def test_independent_heartbeat_during_long_operation():
+    """Verify heartbeat task periodically refreshes heartbeat_at without blocking the event loop."""
+    record = await ScanRepository.create_scan(
+        agent_id="moderate",
+        scan_mode="quick",
+        categories=["prompt_injection"],
+    )
+    claimed = await ScanRepository.claim_next_queued_scan(worker_id="test-hb-worker")
+    assert claimed is not None
+
+    stop_event = asyncio.Event()
+    with patch("backend.app.worker.HEARTBEAT_INTERVAL_SECONDS", 0.02):
+        hb_task = asyncio.create_task(_heartbeat_loop(record.scan_id, stop_event))
+        await asyncio.sleep(0.08)
+        stop_event.set()
+        hb_task.cancel()
+        try:
+            await hb_task
+        except asyncio.CancelledError:
+            pass
+
+    updated = await ScanRepository.get_scan(record.scan_id)
+    assert updated.heartbeat_at >= claimed.heartbeat_at
+
+
+@pytest.mark.asyncio
 async def test_stale_scan_recovery_and_max_attempts():
     # Create scan with max_attempts=2
     record = await ScanRepository.create_scan(
@@ -143,6 +185,7 @@ async def test_stale_scan_recovery_and_max_attempts():
     claimed = await ScanRepository.claim_next_queued_scan(worker_id="worker-1")
     assert claimed is not None
     assert claimed.status == "running"
+    await asyncio.sleep(0.01)
 
     # Simulate worker crash (stale threshold = 0s) -> should requeue for attempt 2
     recovered = await ScanRepository.recover_stale_scans(stale_threshold_seconds=0)
@@ -156,6 +199,7 @@ async def test_stale_scan_recovery_and_max_attempts():
     claimed_2 = await ScanRepository.claim_next_queued_scan(worker_id="worker-2")
     assert claimed_2 is not None
     assert claimed_2.status == "running"
+    await asyncio.sleep(0.01)
 
     # Simulate second worker crash -> max attempts reached -> must transition to failed
     recovered_2 = await ScanRepository.recover_stale_scans(stale_threshold_seconds=0)

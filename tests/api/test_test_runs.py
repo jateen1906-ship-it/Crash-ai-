@@ -15,10 +15,11 @@ def _execute_scan_sync(scan_id: str) -> None:
     async def _do():
         record = await ScanRepository.get_scan(scan_id)
         if record:
-            claimed = await ScanRepository.claim_next_queued_scan(worker_id="test-api-worker")
-            if claimed:
+            if record.status == "queued":
+                record = await ScanRepository.claim_next_queued_scan(worker_id="test-api-worker")
+            if record:
                 worker = ScanWorker(worker_id="test-api-worker")
-                await worker.execute_scan(claimed)
+                await worker.execute_scan(record)
     asyncio.run(_do())
 
 

@@ -90,6 +90,18 @@ class ScanRepository:
             return None
 
     @staticmethod
+    async def update_heartbeat(scan_id: str) -> None:
+        """Update heartbeat timestamp for an active running scan."""
+        now = datetime.now(timezone.utc)
+        async with get_db_session() as session:
+            stmt = (
+                update(ScanRecord)
+                .where(ScanRecord.scan_id == scan_id, ScanRecord.status == "running")
+                .values(heartbeat_at=now)
+            )
+            await session.execute(stmt)
+
+    @staticmethod
     async def update_scan_progress(
         scan_id: str,
         completed: int,
@@ -174,13 +186,21 @@ class ScanRepository:
 
     @staticmethod
     async def recover_stale_scans(stale_threshold_seconds: int = 60) -> list[str]:
-        """Find scans abandoned in RUNNING state past heartbeat threshold and re-queue or fail them."""
+        """Atomically find scans abandoned in RUNNING state past heartbeat threshold and re-queue or fail them."""
         cutoff = datetime.now(timezone.utc) - timedelta(seconds=stale_threshold_seconds)
         async with get_db_session() as session:
-            stmt = select(ScanRecord).where(
-                ScanRecord.status == "running",
-                ScanRecord.heartbeat_at < cutoff,
+            stmt = (
+                select(ScanRecord)
+                .where(
+                    ScanRecord.status == "running",
+                    ScanRecord.heartbeat_at <= cutoff,
+                )
             )
+
+            bind = session.bind
+            if bind and "sqlite" not in str(bind.url):
+                stmt = stmt.with_for_update(skip_locked=True)
+
             res = await session.execute(stmt)
             stale_scans = res.scalars().all()
             recovered_ids = []

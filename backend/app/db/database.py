@@ -1,10 +1,10 @@
-"""Database engine, connection pooling, and session management."""
+"""Database engine, connection pooling, and session management with strict production enforcement."""
 
 import os
 from pathlib import Path
 from contextlib import asynccontextmanager
 from typing import AsyncGenerator
-from sqlalchemy import text
+from sqlalchemy import pool, text
 from sqlalchemy.ext.asyncio import (
     AsyncEngine,
     AsyncSession,
@@ -20,10 +20,25 @@ _session_factory: async_sessionmaker[AsyncSession] | None = None
 
 
 def get_database_url() -> str:
-    """Resolve and normalize async database URL from environment."""
+    """Resolve and normalize async database URL with strict production PostgreSQL enforcement."""
+    env_mode = os.environ.get("CRASHAI_ENV", "development").strip().lower()
     url = os.environ.get("DATABASE_URL", "").strip()
+
+    # In production, PostgreSQL is mandatory. Reject absent or SQLite URLs.
+    if env_mode == "production":
+        if not url:
+            raise RuntimeError(
+                "CRASHAI_ENV=production requires a valid PostgreSQL DATABASE_URL. "
+                "No DATABASE_URL was provided in the environment."
+            )
+        if "sqlite" in url.lower():
+            raise RuntimeError(
+                "CRASHAI_ENV=production cannot run with SQLite. "
+                "A production PostgreSQL database connection (postgresql+asyncpg://...) is required."
+            )
+
     if not url:
-        # Default to local SQLite with async driver
+        # Default to local SQLite with async driver for development/test environments
         db_dir = Path(__file__).resolve().parent.parent.parent.parent / "data"
         db_dir.mkdir(parents=True, exist_ok=True)
         db_file = db_dir / "crashai.db"
@@ -49,6 +64,7 @@ def get_engine() -> AsyncEngine:
             _engine = create_async_engine(
                 db_url,
                 echo=False,
+                poolclass=pool.NullPool,
                 connect_args={"check_same_thread": False},
             )
         else:
