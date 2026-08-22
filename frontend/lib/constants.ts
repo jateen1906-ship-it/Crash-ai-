@@ -7,6 +7,9 @@ import { RiskLevel, ScanMode, Severity, TestCategory } from "@/types/api";
 export const API_BASE_URL =
   process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:8000/api/v1";
 
+// NOTE: NEXT_PUBLIC_API_URL must be configured in Vercel project settings for production deployments.
+export const API_DOCS_URL = `${API_BASE_URL.replace(/\/api\/v1\/?$/, "")}/docs`;
+
 export interface ScanModeOption {
   id: ScanMode;
   name: string;

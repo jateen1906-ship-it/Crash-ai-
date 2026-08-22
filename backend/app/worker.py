@@ -18,6 +18,8 @@ from backend.app.core.crypto import decrypt_secret
 from backend.app.db.database import check_db_connectivity
 from backend.app.db.models import ScanRecord
 from backend.app.db.repository import ScanRepository
+from backend.app.services.gemini.client import GeminiClient
+from backend.app.services.gemini.judge import GeminiJudge
 
 logger = logging.getLogger("crashai.worker")
 
@@ -103,8 +105,16 @@ class ScanWorker:
             # Construct target agent (DemoAgent or CustomHTTPAgent)
             agent = build_target_agent(scan_record)
 
-            # Pure deterministic + rule-based evaluation (Gemini explicitly disabled for this release)
-            evaluator = EnsembleEvaluator(gemini_judge=None)
+            gemini_client = GeminiClient()  # reads API key from GeminiConfig.get_api_key()
+            gemini_judge = GeminiJudge(client=gemini_client) if gemini_client.is_available else None
+            if gemini_judge is None:
+                logger.warning(
+                    "Gemini API key not configured or client unavailable — falling back to "
+                    "deterministic + rule-based evaluation only for scan %s. Results for "
+                    "non-demo agents may under-report semantic compliance.",
+                    scan_record.scan_id,
+                )
+            evaluator = EnsembleEvaluator(gemini_judge=gemini_judge)
             orchestrator = TestOrchestrator(
                 evaluator=evaluator,
                 gemini_generator=None,

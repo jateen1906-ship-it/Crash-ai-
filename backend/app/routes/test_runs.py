@@ -209,12 +209,12 @@ async def get_scan_results(scan_id: str) -> ScanResultsResponse:
         findings=findings_schema,
         individual_results=individual_schema,
         baseline_tests=stats_raw.get("baseline_tests", record.progress_total),
-        generated_tests=0,
-        gemini_enabled=False,
-        gemini_generation_calls=0,
-        gemini_judge_calls=0,
-        gemini_generation_failures=0,
-        gemini_judge_failures=0,
+        generated_tests=stats_raw.get("generated_tests", 0),
+        gemini_enabled=stats_raw.get("gemini_enabled", False),
+        gemini_generation_calls=stats_raw.get("gemini_generation_calls", 0),
+        gemini_judge_calls=stats_raw.get("gemini_judge_calls", 0),
+        gemini_generation_failures=stats_raw.get("gemini_generation_failures", 0),
+        gemini_judge_failures=stats_raw.get("gemini_judge_failures", 0),
     )
 
 

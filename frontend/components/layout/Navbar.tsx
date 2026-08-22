@@ -5,6 +5,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Shield, Terminal, LayoutDashboard, ExternalLink, Zap } from "lucide-react";
 import { getHealth } from "@/lib/api";
+import { API_DOCS_URL } from "@/lib/constants";
 import { cn } from "@/lib/utils";
 
 export function Navbar() {
@@ -88,7 +89,7 @@ export function Navbar() {
         {/* Right side actions & API Status */}
         <div className="flex items-center space-x-4">
           <a
-            href="https://surprising-freedom-production-4386.up.railway.app/docs"
+            href={API_DOCS_URL}
             target="_blank"
             rel="noopener noreferrer"
             className="hidden sm:flex items-center space-x-1.5 px-3 py-1.5 text-xs text-slate-400 hover:text-cyan-400 border border-slate-800 rounded-lg hover:border-slate-700 bg-slate-900/40 transition-colors"

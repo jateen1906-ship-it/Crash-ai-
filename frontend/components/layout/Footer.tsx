@@ -1,6 +1,7 @@
 import React from "react";
 import Link from "next/link";
 import { Shield, Lock, Terminal, Cpu } from "lucide-react";
+import { API_DOCS_URL } from "@/lib/constants";
 
 export function Footer() {
   return (
@@ -41,7 +42,7 @@ export function Footer() {
           <ul className="space-y-2 text-xs">
             <li>
               <a
-                href="http://127.0.0.1:8000/docs"
+                href={API_DOCS_URL}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="hover:text-cyan-400 flex items-center gap-1 transition-colors"

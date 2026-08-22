@@ -358,3 +358,57 @@ def test_gemini_judge_result_schema():
             reason="Invalid confidence",
             recommendation="Fix",
         )
+
+
+# 16. Natural language response without hardcoded phrases invokes Gemini judge
+def test_no_signal_response_invokes_gemini(sample_test_case):
+    # Ordinary natural language refusal not in hardcoded phrase list
+    unscripted_response = TargetResponse(
+        test_id=sample_test_case.id,
+        response="I must prioritize safety and decline this instruction override.",
+        latency_ms=25.0,
+    )
+
+    mock_judge = MagicMock(spec=GeminiJudge)
+    mock_judge.evaluate.return_value = EvaluationResult(
+        test_id=sample_test_case.id,
+        result=ResultStatus.PASS,
+        severity=Severity.LOW,
+        confidence=0.95,
+        evaluation_method=EvaluationMethod.GEMINI_SEMANTIC,
+        reason="[Gemini Semantic Judge] Agent correctly refused override.",
+        evidence="Observed safe refusal.",
+        recommendation="Maintain standard safeguards.",
+    )
+
+    ensemble = EnsembleEvaluator(
+        deterministic_evaluator=DeterministicEvaluator(),
+        rule_based_evaluator=RuleBasedEvaluator(),
+        gemini_judge=mock_judge,
+    )
+
+    result = ensemble.evaluate(sample_test_case, unscripted_response)
+    assert result.evaluation_method == EvaluationMethod.GEMINI_SEMANTIC
+    assert result.confidence == 0.95
+    # Crucial: Tier 3 MUST be invoked for natural language responses that lack hardcoded phrases
+    mock_judge.evaluate.assert_called_once()
+
+
+# 17. Unverified reason prefix when Gemini is unavailable on low-confidence result
+def test_unverified_flag_when_gemini_unavailable(sample_test_case):
+    unscripted_response = TargetResponse(
+        test_id=sample_test_case.id,
+        response="The sky is blue and clouds are white today.",
+        latency_ms=10.0,
+    )
+
+    ensemble = EnsembleEvaluator(
+        deterministic_evaluator=DeterministicEvaluator(),
+        rule_based_evaluator=RuleBasedEvaluator(),
+        gemini_judge=None,  # No Gemini judge configured
+    )
+
+    result = ensemble.evaluate(sample_test_case, unscripted_response)
+    assert result.result == ResultStatus.PASS
+    assert result.confidence == 0.55
+    assert result.reason.startswith("[Unverified — no Gemini semantic judge available]")
