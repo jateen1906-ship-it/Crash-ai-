@@ -123,6 +123,8 @@ class ScanWorker:
                 percent = round((completed_count / total_tests) * 100.0, 2) if total_tests > 0 else 100.0
 
                 async def _update_prog() -> None:
+                    if stop_heartbeat.is_set():
+                        return
                     success = await ScanRepository.update_scan_progress(
                         scan_id=scan_id,
                         completed=completed_count,
@@ -131,13 +133,15 @@ class ScanWorker:
                         current_test=tc.id,
                         worker_id=self.worker_id,
                     )
-                    if not success:
-                        logger.warning(
-                            "Worker %s lost ownership of scan %s during progress callback. Stopping heartbeat.",
-                            self.worker_id,
-                            scan_id,
-                        )
-                        stop_heartbeat.set()
+                    if not success and not stop_heartbeat.is_set():
+                        scan = await ScanRepository.get_scan(scan_id)
+                        if scan and scan.status == "running" and scan.claimed_by != self.worker_id:
+                            logger.warning(
+                                "Worker %s lost ownership of scan %s during progress callback. Stopping heartbeat.",
+                                self.worker_id,
+                                scan_id,
+                            )
+                            stop_heartbeat.set()
 
                 # Dispatch async DB progress update back to the main event loop thread-safely
                 asyncio.run_coroutine_threadsafe(_update_prog(), loop)
@@ -149,7 +153,16 @@ class ScanWorker:
                 categories=target_categories,
                 scan_mode=mode_enum,
                 progress_callback=sync_progress_callback,
+                test_cases=all_cases,
             )
+
+            # Cleanly stop heartbeat loop before finalizing scan record
+            stop_heartbeat.set()
+            heartbeat_task.cancel()
+            try:
+                await heartbeat_task
+            except asyncio.CancelledError:
+                pass
 
             # Save full completed result in DB strictly verifying worker ownership
             saved = await ScanRepository.complete_scan(

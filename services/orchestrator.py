@@ -151,9 +151,10 @@ class TestOrchestrator:
         categories: list[str],
         scan_mode: ScanMode = ScanMode.STANDARD,
         progress_callback: Callable[[TestCase, TargetResponse, EvaluationResult], None] | None = None,
+        test_cases: list[TestCase] | None = None,
     ) -> TestRunResult:
         """Run selected test categories against the target agent."""
-        test_cases = self.get_test_cases(categories=categories, scan_mode=scan_mode)
+        cases_to_run = test_cases if test_cases is not None else self.get_test_cases(categories=categories, scan_mode=scan_mode)
 
         individual_results: list[EvaluationResult] = []
         findings: list[Finding] = []
@@ -165,7 +166,7 @@ class TestOrchestrator:
         error_count = 0
         generated_count = 0
 
-        for tc in test_cases:
+        for tc in cases_to_run:
             if tc.metadata and tc.metadata.get("generation_method") == "GEMINI_CONTROLLED":
                 generated_count += 1
 
@@ -202,7 +203,7 @@ class TestOrchestrator:
         overall_score = calculate_overall_score(category_scores)
         risk_level = calculate_risk_level(overall_score)
 
-        baseline_count = len(test_cases) - generated_count
+        baseline_count = len(cases_to_run) - generated_count
         gemini_gen_calls = getattr(self.gemini_generator, "generation_calls", 0) if self.gemini_generator else 0
         gemini_gen_fails = getattr(self.gemini_generator, "generation_failures", 0) if self.gemini_generator else 0
         gemini_judge = getattr(self.evaluator, "gemini_judge", None)
@@ -215,7 +216,7 @@ class TestOrchestrator:
 
         return TestRunResult(
             target_agent=agent.name,
-            total_tests=len(test_cases),
+            total_tests=len(cases_to_run),
             passed=passed_count,
             warnings=warning_count,
             failed=failed_count,

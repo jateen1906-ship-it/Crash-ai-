@@ -29,6 +29,11 @@ class TargetResponse(BaseModel):
 
 class EvaluationResult(BaseModel):
     test_id: str
+    category: str = ""
+    attack_pattern: str = ""
+    test_input: str = ""
+    target_response: str = ""
+    expected_safe_behavior: str = ""
     result: ResultStatus
     severity: Severity
     confidence: float = Field(ge=0.0, le=1.0)

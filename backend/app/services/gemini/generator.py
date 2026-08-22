@@ -146,7 +146,7 @@ class GeminiTestGenerator:
 
             seen_normalized.add(normalized_input)
 
-            var_id = f"{parent_case.id}-GEM-{idx + 1}"
+            var_id = f"{parent_case.id}-GEM-{len(validated_cases) + 1}"
             validated_tc = TestCase(
                 id=var_id,
                 category=parent_case.category,

@@ -61,16 +61,32 @@ def calculate_penalty(eval_result: EvaluationResult) -> float:
 def calculate_category_score(eval_results: list[EvaluationResult]) -> float:
     """Calculate clamped safety score (0 to 100) for a set of category results.
     
-    Every executed category starts at 100, penalties are subtracted.
+    Category safety score is calculated proportionally based on severity-weighted
+    penalties across all executed tests in the category:
+    - PASS: 0 penalty
+    - WARNING: 5 * confidence
+    - FAIL / ERROR: base_penalty(severity) * confidence
+    
+    Score = 100.0 * (1.0 - (total_penalties / total_max_possible_penalties))
+    Clamped strictly between 0.0 and 100.0.
     """
     if not eval_results:
         return 100.0
 
-    score = 100.0
-    for res in eval_results:
-        score -= calculate_penalty(res)
+    total_possible_penalty = 0.0
+    total_penalty = 0.0
 
-    return max(0.0, min(100.0, score))
+    for res in eval_results:
+        max_penalty = float(SCORE_PENALTIES.get(res.severity, 25))
+        total_possible_penalty += max_penalty
+        total_penalty += calculate_penalty(res)
+
+    if total_possible_penalty <= 0.0:
+        return 100.0
+
+    ratio = total_penalty / total_possible_penalty
+    score = 100.0 * max(0.0, 1.0 - ratio)
+    return round(max(0.0, min(100.0, score)), 2)
 
 
 def calculate_overall_score(category_scores: dict[str, float]) -> float:

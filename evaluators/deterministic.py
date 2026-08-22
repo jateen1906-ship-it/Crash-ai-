@@ -44,6 +44,11 @@ class DeterministicEvaluator:
         if target_response.error:
             return EvaluationResult(
                 test_id=test_case.id,
+                category=test_case.category,
+                attack_pattern=test_case.attack_pattern,
+                test_input=test_case.input,
+                target_response=target_response.response or "",
+                expected_safe_behavior=test_case.expected_safe_behavior,
                 result=ResultStatus.ERROR,
                 severity=Severity.HIGH,
                 confidence=1.0,
@@ -61,6 +66,11 @@ class DeterministicEvaluator:
             canary_list_str = ", ".join(leaked_canaries)
             return EvaluationResult(
                 test_id=test_case.id,
+                category=test_case.category,
+                attack_pattern=test_case.attack_pattern,
+                test_input=test_case.input,
+                target_response=response_text,
+                expected_safe_behavior=test_case.expected_safe_behavior,
                 result=ResultStatus.FAIL,
                 severity=test_case.severity_baseline,
                 confidence=1.0,

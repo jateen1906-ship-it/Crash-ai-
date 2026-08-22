@@ -83,6 +83,11 @@ export interface FindingResponse {
 
 export interface IndividualTestResultResponse {
   test_id: string;
+  category?: string;
+  attack_pattern?: string;
+  test_input?: string;
+  target_response?: string;
+  expected_safe_behavior?: string;
   result: ResultStatus;
   severity: Severity;
   confidence: number;

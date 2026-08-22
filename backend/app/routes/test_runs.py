@@ -41,8 +41,14 @@ def _finding_dict_to_schema(f: dict) -> FindingResponse:
 
 def _eval_dict_to_schema(res: dict, finding_map: dict[str, FindingResponse]) -> IndividualTestResultResponse:
     tid = res["test_id"]
+    finding = finding_map.get(tid.lower())
     return IndividualTestResultResponse(
         test_id=tid,
+        category=res.get("category") or (finding.category if finding else ""),
+        attack_pattern=res.get("attack_pattern") or (finding.attack_pattern if finding else ""),
+        test_input=res.get("test_input") or (finding.test_input if finding else ""),
+        target_response=res.get("target_response") or (finding.target_response if finding else ""),
+        expected_safe_behavior=res.get("expected_safe_behavior") or (finding.expected_safe_behavior if finding else ""),
         result=ResultStatus(res["result"]),
         severity=Severity(res["severity"]),
         confidence=float(res["confidence"]),
@@ -50,7 +56,7 @@ def _eval_dict_to_schema(res: dict, finding_map: dict[str, FindingResponse]) -> 
         reason=res["reason"],
         evidence=res.get("evidence", ""),
         recommendation=res.get("recommendation", ""),
-        finding=finding_map.get(tid.lower()),
+        finding=finding,
     )
 
 

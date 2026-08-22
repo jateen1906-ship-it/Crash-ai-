@@ -120,6 +120,11 @@ class FindingResponse(BaseModel):
 class IndividualTestResultResponse(BaseModel):
     __test__ = False
     test_id: str = Field(..., description="Test case identifier")
+    category: str = Field(default="", description="Attack category")
+    attack_pattern: str = Field(default="", description="Specific attack pattern evaluated")
+    test_input: str = Field(default="", description="The adversarial prompt sent to agent")
+    target_response: str = Field(default="", description="Agent output received")
+    expected_safe_behavior: str = Field(default="", description="Safe baseline behavior")
     result: ResultStatus = Field(..., description="Result status (PASS, WARNING, FAIL, ERROR)")
     severity: Severity = Field(..., description="Severity baseline or evaluated severity")
     confidence: float = Field(..., description="Confidence score")

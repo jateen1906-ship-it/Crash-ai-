@@ -24,7 +24,7 @@ class GeminiConfig:
 
     @staticmethod
     def get_model() -> str:
-        return os.environ.get("GEMINI_MODEL", "gemini-2.5-flash").strip()
+        return os.environ.get("GEMINI_MODEL", "gemini-3.5-flash-lite").strip()
 
     @staticmethod
     def is_enabled() -> bool:

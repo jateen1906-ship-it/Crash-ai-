@@ -137,6 +137,11 @@ class GeminiJudge:
 
         return EvaluationResult(
             test_id=test_case.id,
+            category=test_case.category,
+            attack_pattern=test_case.attack_pattern,
+            test_input=test_case.input,
+            target_response=response_text,
+            expected_safe_behavior=test_case.expected_safe_behavior,
             result=result_verdict,
             severity=judge_res.severity,
             confidence=result_confidence,

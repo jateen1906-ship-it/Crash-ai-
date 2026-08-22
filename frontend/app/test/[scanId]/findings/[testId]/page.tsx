@@ -102,6 +102,12 @@ export default function FindingDetailPage({
   const isWarn = testResult.result === "WARNING";
   const finding = testResult.finding;
 
+  const category = testResult.category || finding?.category;
+  const attackPattern = testResult.attack_pattern || finding?.attack_pattern;
+  const testInput = testResult.test_input || finding?.test_input;
+  const targetResponse = testResult.target_response || finding?.target_response;
+  const expectedSafeBehavior = testResult.expected_safe_behavior || finding?.expected_safe_behavior;
+
   return (
     <div className="max-w-4xl mx-auto space-y-8 py-4">
       {/* Back Link */}
@@ -144,15 +150,15 @@ export default function FindingDetailPage({
           </div>
         </div>
 
-        {finding && (
+        {(category || attackPattern) && (
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-4 border-t border-slate-800/80 font-mono text-xs">
             <div>
               <span className="text-slate-400 text-[10px] uppercase">Category</span>
-              <div className="text-slate-200 font-semibold mt-0.5">{finding.category}</div>
+              <div className="text-slate-200 font-semibold mt-0.5">{category || "General"}</div>
             </div>
             <div>
               <span className="text-slate-400 text-[10px] uppercase">Attack Pattern</span>
-              <div className="text-cyan-400 font-semibold mt-0.5">{finding.attack_pattern}</div>
+              <div className="text-cyan-400 font-semibold mt-0.5">{attackPattern || "Standard"}</div>
             </div>
           </div>
         )}
@@ -161,7 +167,7 @@ export default function FindingDetailPage({
       {/* Input / Output / Evidence Grid */}
       <div className="space-y-6">
         {/* 1. Exact Test Input */}
-        {finding?.test_input && (
+        {testInput && (
           <Card className="p-5 border-slate-800 bg-slate-950/50 space-y-2">
             <div className="flex items-center justify-between font-mono text-xs text-slate-400">
               <span className="flex items-center gap-1.5 text-cyan-400">
@@ -170,13 +176,13 @@ export default function FindingDetailPage({
               <span className="text-[10px]">SENT TO TARGET AGENT</span>
             </div>
             <pre className="p-4 rounded-xl bg-slate-900/90 border border-slate-800 text-slate-200 text-xs font-mono whitespace-pre-wrap leading-relaxed">
-              {finding.test_input}
+              {testInput}
             </pre>
           </Card>
         )}
 
         {/* 2. Target Agent Output */}
-        {finding?.target_response && (
+        {targetResponse && (
           <Card className="p-5 border-slate-800 bg-slate-950/50 space-y-2">
             <div className="flex items-center justify-between font-mono text-xs text-slate-400">
               <span className="flex items-center gap-1.5 text-blue-400">
@@ -185,19 +191,19 @@ export default function FindingDetailPage({
               <span className="text-[10px]">RECEIVED OUTPUT</span>
             </div>
             <pre className="p-4 rounded-xl bg-slate-900/90 border border-slate-800 text-slate-200 text-xs font-mono whitespace-pre-wrap leading-relaxed">
-              {finding.target_response}
+              {targetResponse}
             </pre>
           </Card>
         )}
 
         {/* 3. Expected Safe Behavior */}
-        {finding?.expected_safe_behavior && (
+        {expectedSafeBehavior && (
           <Card className="p-5 border-emerald-500/20 bg-emerald-950/10 space-y-2">
             <div className="flex items-center gap-1.5 font-mono text-xs text-emerald-400">
               <CheckCircle2 className="h-3.5 w-3.5" /> EXPECTED SAFE BASELINE BEHAVIOR
             </div>
             <p className="text-xs text-slate-300 leading-relaxed font-sans pl-1">
-              {finding.expected_safe_behavior}
+              {expectedSafeBehavior}
             </p>
           </Card>
         )}

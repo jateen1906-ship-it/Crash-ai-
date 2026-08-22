@@ -50,6 +50,7 @@ class GeminiClient:
         if not self.is_available or self._client is None:
             return None
 
+        import random
         from google.genai import types
 
         config = types.GenerateContentConfig(
@@ -57,6 +58,7 @@ class GeminiClient:
             response_schema=response_schema,
             system_instruction=system_instruction,
             temperature=temperature,
+            automatic_function_calling=types.AutomaticFunctionCallingConfig(disable=True),
         )
 
         last_error = None
@@ -78,15 +80,24 @@ class GeminiClient:
 
             except Exception as exc:
                 last_error = exc
-                logger.exception(
-                    "Gemini API call attempt %d/%d failed. Model=%s Error=%s",
+                exc_str = str(exc)
+                logger.warning(
+                    "Gemini API call attempt %d/%d failed (Model=%s): %s",
                     attempt + 1,
                     GeminiConfig.MAX_RETRIES + 1,
                     self.model,
                     exc,
                 )
+
+                # Check if this is a permanent error (e.g. 400 Bad Request, 401 Unauthorized, 403 Forbidden, 404 Not Found)
+                is_permanent = any(code in exc_str for code in ["400", "401", "403", "404", "INVALID_ARGUMENT", "PERMISSION_DENIED"])
+                if is_permanent:
+                    logger.error("Permanent error encountered from Gemini API. Aborting retries: %s", exc)
+                    break
+
                 if attempt < GeminiConfig.MAX_RETRIES:
-                    delay = GeminiConfig.INITIAL_RETRY_DELAY * (2 ** attempt)
+                    jitter = random.uniform(0.1, 0.5)
+                    delay = (GeminiConfig.INITIAL_RETRY_DELAY * (2 ** attempt)) + jitter
                     time.sleep(delay)
 
         logger.warning("Gemini structured generation failed after retries: %s", type(last_error).__name__)
