@@ -78,11 +78,12 @@ class GeminiClient:
 
             except Exception as exc:
                 last_error = exc
-                logger.warning(
-                    "Gemini API call attempt %d/%d failed (%s)",
+                logger.exception(
+                    "Gemini API call attempt %d/%d failed. Model=%s Error=%s",
                     attempt + 1,
                     GeminiConfig.MAX_RETRIES + 1,
-                    type(exc).__name__,
+                    self.model,
+                    exc,
                 )
                 if attempt < GeminiConfig.MAX_RETRIES:
                     delay = GeminiConfig.INITIAL_RETRY_DELAY * (2 ** attempt)
