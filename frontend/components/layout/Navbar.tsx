@@ -88,7 +88,7 @@ export function Navbar() {
         {/* Right side actions & API Status */}
         <div className="flex items-center space-x-4">
           <a
-            href="http://127.0.0.1:8000/docs"
+            href="https://surprising-freedom-production-4386.up.railway.app/docs"
             target="_blank"
             rel="noopener noreferrer"
             className="hidden sm:flex items-center space-x-1.5 px-3 py-1.5 text-xs text-slate-400 hover:text-cyan-400 border border-slate-800 rounded-lg hover:border-slate-700 bg-slate-900/40 transition-colors"
