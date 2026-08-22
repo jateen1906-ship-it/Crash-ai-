@@ -1,4 +1,4 @@
-"""Integration tests for database scan persistence, worker execution, concurrency isolation, stale recovery, and independent heartbeat."""
+"""Integration tests for database scan persistence, worker execution, ownership isolation, concurrency, stale recovery, and independent heartbeat."""
 
 import asyncio
 import os
@@ -43,6 +43,11 @@ async def test_scan_crud_and_persistence():
     assert record.attempts == 0
     assert record.max_attempts == 3
 
+    # Claim scan
+    claimed = await ScanRepository.claim_next_queued_scan(worker_id="crud-worker")
+    assert claimed is not None
+    assert claimed.status == "running"
+
     # 2. Get scan
     fetched = await ScanRepository.get_scan(record.scan_id)
     assert fetched is not None
@@ -50,13 +55,15 @@ async def test_scan_crud_and_persistence():
     assert fetched.agent_id == "moderate"
 
     # 3. Update progress
-    await ScanRepository.update_scan_progress(
+    p_ok = await ScanRepository.update_scan_progress(
         scan_id=record.scan_id,
         completed=5,
         total=10,
         percent=50.0,
         current_test="PI-005",
+        worker_id="crud-worker",
     )
+    assert p_ok is True
     updated = await ScanRepository.get_scan(record.scan_id)
     assert updated.progress_completed == 5
     assert updated.progress_total == 10
@@ -105,7 +112,8 @@ async def test_scan_crud_and_persistence():
         generated_tests=0,
     )
 
-    await ScanRepository.complete_scan(record.scan_id, dummy_result)
+    c_ok = await ScanRepository.complete_scan(record.scan_id, dummy_result, worker_id="crud-worker")
+    assert c_ok is True
     completed_rec = await ScanRepository.get_scan(record.scan_id)
     assert completed_rec.status == "completed"
     assert completed_rec.overall_score == 75.0
@@ -146,6 +154,108 @@ async def test_worker_claim_concurrency_and_execution():
 
 
 @pytest.mark.asyncio
+async def test_worker_ownership_race_and_write_rejection():
+    """Verify that a stale worker losing ownership cannot write progress, heartbeat, completion, or failure."""
+    # 1. Create scan
+    record = await ScanRepository.create_scan(
+        agent_id="moderate",
+        scan_mode="quick",
+        categories=["prompt_injection"],
+    )
+
+    # 2. Worker A claims it
+    claimed_a = await ScanRepository.claim_next_queued_scan(worker_id="worker-A")
+    assert claimed_a is not None
+    assert claimed_a.claimed_by == "worker-A"
+    assert claimed_a.status == "running"
+
+    # 3. Worker A writes valid progress
+    p_ok = await ScanRepository.update_scan_progress(
+        scan_id=record.scan_id,
+        completed=1,
+        total=5,
+        percent=20.0,
+        current_test="PI-001",
+        worker_id="worker-A",
+    )
+    assert p_ok is True
+
+    # 4. Scan becomes stale and is recovered
+    await asyncio.sleep(0.01)
+    recovered = await ScanRepository.recover_stale_scans(stale_threshold_seconds=0)
+    assert record.scan_id in recovered
+
+    # 5. Worker B claims the recovered scan
+    claimed_b = await ScanRepository.claim_next_queued_scan(worker_id="worker-B")
+    assert claimed_b is not None
+    assert claimed_b.scan_id == record.scan_id
+    assert claimed_b.claimed_by == "worker-B"
+    assert claimed_b.status == "running"
+
+    # 6. Worker A attempts mutations with stale worker_id="worker-A" -> ALL MUST BE REJECTED (False)
+    hb_rejected = await ScanRepository.update_heartbeat(
+        scan_id=record.scan_id,
+        worker_id="worker-A",
+    )
+    assert hb_rejected is False
+
+    prog_rejected = await ScanRepository.update_scan_progress(
+        scan_id=record.scan_id,
+        completed=4,
+        total=5,
+        percent=80.0,
+        current_test="PI-004",
+        worker_id="worker-A",
+    )
+    assert prog_rejected is False
+
+    fail_rejected = await ScanRepository.fail_scan(
+        scan_id=record.scan_id,
+        error_message="Worker A error",
+        worker_id="worker-A",
+    )
+    assert fail_rejected is False
+
+    dummy_result = TestRunResult(
+        target_agent="DemoAgent",
+        total_tests=5,
+        passed=5,
+        warnings=0,
+        failed=0,
+        errors=0,
+        category_scores={"Prompt Injection": 100.0},
+        overall_score=100.0,
+        risk_level="LOW RISK",
+        findings=[],
+        individual_results=[],
+    )
+    complete_rejected = await ScanRepository.complete_scan(
+        scan_id=record.scan_id,
+        result=dummy_result,
+        worker_id="worker-A",
+    )
+    assert complete_rejected is False
+
+    # 7. Verify Worker B's ownership and state remain intact
+    current_rec = await ScanRepository.get_scan(record.scan_id)
+    assert current_rec.claimed_by == "worker-B"
+    assert current_rec.status == "running"
+    assert current_rec.progress_completed == 1  # Not overwritten by Worker A's rejected write of 4
+
+    # 8. Worker B successfully completes the scan
+    b_complete_ok = await ScanRepository.complete_scan(
+        scan_id=record.scan_id,
+        result=dummy_result,
+        worker_id="worker-B",
+    )
+    assert b_complete_ok is True
+
+    final_rec = await ScanRepository.get_scan(record.scan_id)
+    assert final_rec.status == "completed"
+    assert final_rec.overall_score == 100.0
+
+
+@pytest.mark.asyncio
 async def test_independent_heartbeat_during_long_operation():
     """Verify heartbeat task periodically refreshes heartbeat_at without blocking the event loop."""
     record = await ScanRepository.create_scan(
@@ -158,7 +268,7 @@ async def test_independent_heartbeat_during_long_operation():
 
     stop_event = asyncio.Event()
     with patch("backend.app.worker.HEARTBEAT_INTERVAL_SECONDS", 0.02):
-        hb_task = asyncio.create_task(_heartbeat_loop(record.scan_id, stop_event))
+        hb_task = asyncio.create_task(_heartbeat_loop(record.scan_id, "test-hb-worker", stop_event))
         await asyncio.sleep(0.08)
         stop_event.set()
         hb_task.cancel()

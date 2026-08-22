@@ -1,4 +1,4 @@
-"""Repository for database-backed scan persistence, concurrency-safe claiming, and stale scan recovery."""
+"""Repository for database-backed scan persistence, concurrency-safe claiming, and owner-verified mutations."""
 
 import uuid
 from datetime import datetime, timedelta, timezone
@@ -12,7 +12,7 @@ from backend.app.db.models import ScanRecord
 
 
 class ScanRepository:
-    """Provides async persistence, progress tracking, atomic claim transactions, and stale recovery for scans."""
+    """Provides async persistence, progress tracking, atomic claim transactions, and owner-verified mutations for scans."""
 
     @staticmethod
     async def create_scan(
@@ -57,7 +57,7 @@ class ScanRepository:
 
     @staticmethod
     async def claim_next_queued_scan(worker_id: str = "default_worker") -> ScanRecord | None:
-        """Atomically claim the oldest queued scan with transactional locking."""
+        """Atomically claim the oldest queued scan with transactional locking and worker ownership assignment."""
         async with get_db_session() as session:
             stmt = (
                 select(ScanRecord)
@@ -90,16 +90,19 @@ class ScanRepository:
             return None
 
     @staticmethod
-    async def update_heartbeat(scan_id: str) -> None:
-        """Update heartbeat timestamp for an active running scan."""
+    async def update_heartbeat(scan_id: str, worker_id: str | None = None) -> bool:
+        """Update heartbeat timestamp for an active running scan, verifying worker ownership."""
         now = datetime.now(timezone.utc)
         async with get_db_session() as session:
             stmt = (
                 update(ScanRecord)
                 .where(ScanRecord.scan_id == scan_id, ScanRecord.status == "running")
-                .values(heartbeat_at=now)
             )
-            await session.execute(stmt)
+            if worker_id is not None:
+                stmt = stmt.where(ScanRecord.claimed_by == worker_id)
+            stmt = stmt.values(heartbeat_at=now)
+            result = await session.execute(stmt)
+            return result.rowcount > 0
 
     @staticmethod
     async def update_scan_progress(
@@ -108,26 +111,30 @@ class ScanRepository:
         total: int,
         percent: float,
         current_test: str | None = None,
-    ) -> None:
-        """Update live progress and heartbeat for an active scan."""
+        worker_id: str | None = None,
+    ) -> bool:
+        """Update live progress and heartbeat for an active scan, verifying worker ownership."""
         now = datetime.now(timezone.utc)
         async with get_db_session() as session:
             stmt = (
                 update(ScanRecord)
-                .where(ScanRecord.scan_id == scan_id)
-                .values(
-                    progress_completed=completed,
-                    progress_total=total,
-                    progress_percent=percent,
-                    current_test=current_test,
-                    heartbeat_at=now,
-                )
+                .where(ScanRecord.scan_id == scan_id, ScanRecord.status == "running")
             )
-            await session.execute(stmt)
+            if worker_id is not None:
+                stmt = stmt.where(ScanRecord.claimed_by == worker_id)
+            stmt = stmt.values(
+                progress_completed=completed,
+                progress_total=total,
+                progress_percent=percent,
+                current_test=current_test,
+                heartbeat_at=now,
+            )
+            result = await session.execute(stmt)
+            return result.rowcount > 0
 
     @staticmethod
-    async def complete_scan(scan_id: str, result: TestRunResult) -> None:
-        """Persist full completion results and mark scan as completed."""
+    async def complete_scan(scan_id: str, result: TestRunResult, worker_id: str | None = None) -> bool:
+        """Persist full completion results and mark scan as completed if worker still owns it."""
         now = datetime.now(timezone.utc)
         findings_json = [f.model_dump(mode="json") for f in result.findings]
         individual_json = [r.model_dump(mode="json") for r in result.individual_results]
@@ -148,41 +155,47 @@ class ScanRepository:
         async with get_db_session() as session:
             stmt = (
                 update(ScanRecord)
-                .where(ScanRecord.scan_id == scan_id)
-                .values(
-                    status="completed",
-                    completed_at=now,
-                    heartbeat_at=now,
-                    progress_completed=result.total_tests,
-                    progress_total=result.total_tests,
-                    progress_percent=100.0,
-                    current_test=None,
-                    overall_score=result.overall_score,
-                    risk_level=result.risk_level,
-                    category_scores=result.category_scores,
-                    findings=findings_json,
-                    individual_results=individual_json,
-                    stats=stats_json,
-                )
+                .where(ScanRecord.scan_id == scan_id, ScanRecord.status == "running")
             )
-            await session.execute(stmt)
+            if worker_id is not None:
+                stmt = stmt.where(ScanRecord.claimed_by == worker_id)
+            stmt = stmt.values(
+                status="completed",
+                completed_at=now,
+                heartbeat_at=now,
+                progress_completed=result.total_tests,
+                progress_total=result.total_tests,
+                progress_percent=100.0,
+                current_test=None,
+                overall_score=result.overall_score,
+                risk_level=result.risk_level,
+                category_scores=result.category_scores,
+                findings=findings_json,
+                individual_results=individual_json,
+                stats=stats_json,
+            )
+            result_exec = await session.execute(stmt)
+            return result_exec.rowcount > 0
 
     @staticmethod
-    async def fail_scan(scan_id: str, error_message: str) -> None:
-        """Mark a scan as failed with error details."""
+    async def fail_scan(scan_id: str, error_message: str, worker_id: str | None = None) -> bool:
+        """Mark a scan as failed with error details if worker still owns it."""
         now = datetime.now(timezone.utc)
         async with get_db_session() as session:
             stmt = (
                 update(ScanRecord)
-                .where(ScanRecord.scan_id == scan_id)
-                .values(
-                    status="failed",
-                    completed_at=now,
-                    heartbeat_at=now,
-                    error=error_message,
-                )
+                .where(ScanRecord.scan_id == scan_id, ScanRecord.status == "running")
             )
-            await session.execute(stmt)
+            if worker_id is not None:
+                stmt = stmt.where(ScanRecord.claimed_by == worker_id)
+            stmt = stmt.values(
+                status="failed",
+                completed_at=now,
+                heartbeat_at=now,
+                error=error_message,
+            )
+            result_exec = await session.execute(stmt)
+            return result_exec.rowcount > 0
 
     @staticmethod
     async def recover_stale_scans(stale_threshold_seconds: int = 60) -> list[str]:
