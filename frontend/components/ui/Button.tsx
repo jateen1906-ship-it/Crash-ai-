@@ -2,7 +2,7 @@ import React from "react";
 import { cn } from "@/lib/utils";
 
 interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
-  variant?: "primary" | "secondary" | "outline" | "ghost" | "danger" | "glow" | "cyber";
+  variant?: "primary" | "secondary" | "outline" | "ghost" | "danger" | "solid";
   size?: "sm" | "md" | "lg";
   isLoading?: boolean;
 }
@@ -10,28 +10,27 @@ interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
 export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
   ({ className, variant = "primary", size = "md", isLoading = false, children, disabled, ...props }, ref) => {
     const baseStyles =
-      "relative inline-flex items-center justify-center font-semibold rounded-lg transition-all duration-200 focus:outline-none focus:ring-2 focus:ring-cyan-400/60 focus:ring-offset-2 focus:ring-offset-[#05070B] disabled:opacity-45 disabled:pointer-events-none cursor-pointer tracking-wide select-none";
+      "relative inline-flex items-center justify-center font-semibold rounded-xl transition-all duration-150 focus:outline-none focus:ring-2 focus:ring-indigo-500/50 focus:ring-offset-2 focus:ring-offset-[#090A0F] disabled:opacity-40 disabled:pointer-events-none cursor-pointer select-none";
 
     const variantStyles = {
       primary:
-        "bg-gradient-to-r from-cyan-400 via-cyan-500 to-blue-600 hover:from-cyan-300 hover:to-blue-500 text-slate-950 shadow-[0_0_20px_rgba(0,240,255,0.25)] hover:shadow-[0_0_30px_rgba(0,240,255,0.45)] active:scale-[0.97] border border-cyan-300/40",
-      glow: "bg-[#00F0FF] hover:bg-[#38F9FF] text-slate-950 font-bold shadow-[0_0_25px_rgba(0,240,255,0.5)] hover:shadow-[0_0_35px_rgba(0,240,255,0.7)] active:scale-[0.97]",
-      cyber:
-        "bg-gradient-to-r from-cyan-950/80 via-slate-900/90 to-blue-950/80 text-cyan-300 border border-cyan-500/50 hover:border-cyan-400 hover:bg-cyan-950/60 shadow-[0_0_15px_rgba(0,240,255,0.15)] hover:shadow-[0_0_25px_rgba(0,240,255,0.3)] active:scale-[0.97]",
+        "bg-indigo-600 hover:bg-indigo-500 text-white shadow-md hover:shadow-indigo-500/20 active:scale-[0.98] border border-indigo-400/30",
+      solid:
+        "bg-white hover:bg-slate-100 text-slate-950 font-bold active:scale-[0.98] shadow-sm",
       secondary:
-        "bg-slate-800/90 hover:bg-slate-700/90 text-slate-100 border border-white/10 hover:border-white/20 active:scale-[0.97] shadow-sm",
+        "bg-slate-800/90 hover:bg-slate-700/90 text-slate-100 border border-white/10 hover:border-white/20 active:scale-[0.98]",
       outline:
-        "border border-white/10 hover:border-cyan-500/60 text-slate-300 hover:text-cyan-300 bg-slate-900/50 hover:bg-slate-800/60 active:scale-[0.97]",
+        "border border-white/10 hover:border-indigo-500/50 text-slate-200 hover:text-white bg-slate-900/60 hover:bg-slate-800/80 active:scale-[0.98]",
       ghost:
-        "text-slate-400 hover:text-slate-100 hover:bg-white/[0.05] active:scale-[0.97]",
+        "text-slate-400 hover:text-slate-100 hover:bg-white/[0.06] active:scale-[0.98]",
       danger:
-        "bg-rose-500/15 hover:bg-rose-500/25 text-rose-300 border border-rose-500/30 hover:border-rose-500/50 shadow-[0_0_15px_rgba(244,63,94,0.15)] active:scale-[0.97]",
+        "bg-rose-600 hover:bg-rose-500 text-white shadow-sm active:scale-[0.98] border border-rose-400/30",
     };
 
     const sizeStyles = {
-      sm: "px-3 py-1.5 text-xs gap-1.5",
-      md: "px-4 py-2 text-xs uppercase font-mono tracking-wider gap-2",
-      lg: "px-6 py-3 text-sm uppercase font-mono tracking-wider gap-2.5",
+      sm: "px-3 py-1.5 text-xs gap-1.5 font-medium",
+      md: "px-4 py-2 text-xs uppercase font-mono font-bold tracking-wider gap-2",
+      lg: "px-6 py-3 text-sm uppercase font-mono font-bold tracking-wider gap-2.5",
     };
 
     return (

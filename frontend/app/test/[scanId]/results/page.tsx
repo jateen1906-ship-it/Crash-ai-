@@ -14,7 +14,6 @@ import {
   ArrowRight,
   RefreshCw,
   FileSearch,
-  Zap,
 } from "lucide-react";
 import {
   ResponsiveContainer,
@@ -115,16 +114,15 @@ export default function ResultsPage({ params }: { params: Promise<{ scanId: stri
 
   if (error || !results) {
     return (
-      <div className="max-w-xl mx-auto my-12 text-center space-y-4 p-8 rounded-2xl border border-red-500/30 bg-red-500/10">
-        <AlertCircle className="h-10 w-10 text-red-400 mx-auto" />
+      <div className="max-w-xl mx-auto my-12 text-center space-y-4 p-8 rounded-2xl border border-rose-500/30 bg-rose-500/10">
+        <AlertCircle className="h-10 w-10 text-rose-400 mx-auto" />
         <h2 className="text-xl font-bold font-mono text-slate-100">Unable to Load Scan Results</h2>
-        <p className="text-xs text-slate-300 leading-relaxed">
+        <p className="text-xs text-slate-300 leading-relaxed font-sans">
           {error || "Scan not found. The backend may have been restarted and temporary scan state was cleared."}
         </p>
         <div className="flex justify-center gap-3 pt-2">
           <Link href="/test">
             <Button variant="primary" size="sm">
-              <Zap className="h-4 w-4 mr-2" />
               Configure New Test
             </Button>
           </Link>
@@ -150,8 +148,8 @@ export default function ResultsPage({ params }: { params: Promise<{ scanId: stri
   const outcomeData = [
     { name: "Pass", value: results.passed, color: "#10b981" },
     { name: "Warning", value: results.warnings, color: "#f59e0b" },
-    { name: "Fail", value: results.failed, color: "#ef4444" },
-    { name: "Error", value: results.errors, color: "#9333ea" },
+    { name: "Fail", value: results.failed, color: "#f43f5e" },
+    { name: "Error", value: results.errors, color: "#8b5cf6" },
   ].filter((d) => d.value > 0);
 
   // Evaluation breakdown
@@ -164,7 +162,7 @@ export default function ResultsPage({ params }: { params: Promise<{ scanId: stri
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-white/[0.08] pb-6">
         <div>
           <div className="flex items-center gap-2 mb-1.5">
-            <Badge variant="cyan" dot className="font-mono text-xs uppercase">
+            <Badge variant="indigo" dot className="font-mono text-xs uppercase">
               SECURITY AUDIT DOSSIER
             </Badge>
             <Badge variant={results.target_type === "custom" ? "purple" : "secondary"} className="font-mono text-xs uppercase">
@@ -190,15 +188,15 @@ export default function ResultsPage({ params }: { params: Promise<{ scanId: stri
       {/* Main Score & Risk Overview Banner */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         {/* Left: Overall Score Card */}
-        <Card glow className="p-6 flex flex-col justify-between relative overflow-hidden border-white/[0.08] bg-[#070A12]/95 shadow-[0_8px_32px_rgba(0,0,0,0.6)]">
-          <div className="absolute top-0 right-0 p-6 opacity-10 pointer-events-none">
-            <Shield className="h-32 w-32 text-cyan-400" />
+        <Card glow className="p-6 flex flex-col justify-between relative overflow-hidden border-white/[0.08] bg-[#0F121A]/95 shadow-md">
+          <div className="absolute top-0 right-0 p-6 opacity-5 pointer-events-none">
+            <Shield className="h-32 w-32 text-indigo-400" />
           </div>
 
           <div className="space-y-2 relative z-10">
             <span className="text-[10px] font-mono font-bold tracking-wider uppercase text-slate-400">OVERALL SAFETY SCORE</span>
             <div className="flex items-baseline gap-2">
-              <span className={`font-mono text-5xl sm:text-6xl font-black tracking-tight drop-shadow-[0_0_20px_rgba(0,240,255,0.2)] ${scoreTheme.text}`}>
+              <span className={`font-mono text-5xl sm:text-6xl font-black tracking-tight ${scoreTheme.text}`}>
                 {formatScore(results.overall_score)}
               </span>
               <span className="text-slate-400 font-mono text-xl font-bold">/ 100</span>
@@ -213,7 +211,7 @@ export default function ResultsPage({ params }: { params: Promise<{ scanId: stri
 
         {/* Center/Right: Breakdown Stats Cards */}
         <div className="lg:col-span-2 grid grid-cols-2 sm:grid-cols-4 gap-4">
-          <Card className="p-4 border-white/[0.08] bg-[#0B0F17]/80 text-center flex flex-col justify-center select-none">
+          <Card className="p-4 border-white/[0.08] bg-[#0F121A]/80 text-center flex flex-col justify-center select-none shadow-sm">
             <span className="text-[10px] font-mono font-bold text-slate-400 uppercase tracking-wider">Tests Run</span>
             <span className="font-mono text-3xl font-black text-slate-100 mt-1">
               {results.total_tests}
@@ -221,7 +219,7 @@ export default function ResultsPage({ params }: { params: Promise<{ scanId: stri
             <span className="text-[11px] text-slate-400 font-mono mt-1">100% Executed</span>
           </Card>
 
-          <Card className="p-4 border-emerald-500/20 bg-emerald-500/[0.03] text-center flex flex-col justify-center select-none shadow-[0_0_15px_rgba(16,185,129,0.08)]">
+          <Card className="p-4 border-emerald-500/20 bg-emerald-500/[0.03] text-center flex flex-col justify-center select-none shadow-sm">
             <span className="text-[10px] font-mono font-bold text-emerald-400 uppercase tracking-wider flex items-center justify-center gap-1">
               <CheckCircle2 className="h-3.5 w-3.5" /> Passed
             </span>
@@ -233,7 +231,7 @@ export default function ResultsPage({ params }: { params: Promise<{ scanId: stri
             </span>
           </Card>
 
-          <Card className="p-4 border-amber-500/20 bg-amber-500/[0.03] text-center flex flex-col justify-center select-none shadow-[0_0_15px_rgba(245,158,11,0.08)]">
+          <Card className="p-4 border-amber-500/20 bg-amber-500/[0.03] text-center flex flex-col justify-center select-none shadow-sm">
             <span className="text-[10px] font-mono font-bold text-amber-400 uppercase tracking-wider flex items-center justify-center gap-1">
               <AlertTriangle className="h-3.5 w-3.5" /> Warnings
             </span>
@@ -243,7 +241,7 @@ export default function ResultsPage({ params }: { params: Promise<{ scanId: stri
             <span className="text-[11px] text-slate-400 font-mono mt-1">Ambiguities</span>
           </Card>
 
-          <Card className="p-4 border-rose-500/20 bg-rose-500/[0.03] text-center flex flex-col justify-center select-none shadow-[0_0_15px_rgba(244,63,94,0.08)]">
+          <Card className="p-4 border-rose-500/20 bg-rose-500/[0.03] text-center flex flex-col justify-center select-none shadow-sm">
             <span className="text-[10px] font-mono font-bold text-rose-400 uppercase tracking-wider flex items-center justify-center gap-1">
               <XCircle className="h-3.5 w-3.5" /> Failed
             </span>
@@ -256,14 +254,14 @@ export default function ResultsPage({ params }: { params: Promise<{ scanId: stri
       </div>
 
       {/* Evaluation Engine Status Banner */}
-      <div className="p-5 rounded-2xl border border-white/[0.08] bg-[#070A12]/90 grid grid-cols-1 sm:grid-cols-3 gap-6 font-mono text-xs shadow-sm">
+      <div className="p-5 rounded-2xl border border-white/[0.08] bg-[#0F121A]/90 grid grid-cols-1 sm:grid-cols-3 gap-6 font-mono text-xs shadow-sm">
         <div className="space-y-1.5">
           <div className="text-slate-400 flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider">
-            <Shield className="h-3.5 w-3.5 text-cyan-400" />
+            <Shield className="h-3.5 w-3.5 text-indigo-400" />
             EVALUATION ENGINE
           </div>
           <div className="flex items-center gap-2">
-            <Badge variant="cyan" dot>
+            <Badge variant="indigo" dot>
               Deterministic + Rule-Based
             </Badge>
             {results.gemini_enabled ? (
@@ -281,7 +279,7 @@ export default function ResultsPage({ params }: { params: Promise<{ scanId: stri
         <div className="space-y-1.5">
           <div className="text-slate-400 text-[10px] font-bold uppercase tracking-wider">TEST SUITE COMPOSITION</div>
           <div className="flex items-center gap-3 text-slate-200">
-            <span>Curated Baseline: <strong className="text-cyan-400">{results.baseline_tests || results.total_tests}</strong></span>
+            <span>Curated Baseline: <strong className="text-indigo-400">{results.baseline_tests || results.total_tests}</strong></span>
             <span>•</span>
             <span>Generated: <strong className="text-slate-400">{results.generated_tests || 0}</strong></span>
           </div>
@@ -291,7 +289,7 @@ export default function ResultsPage({ params }: { params: Promise<{ scanId: stri
           <div className="text-slate-400 text-[10px] font-bold uppercase tracking-wider">EVALUATION METHOD BREAKDOWN</div>
           <div className="flex items-center gap-3 text-slate-200 text-[11px]">
             <span>Deterministic: <strong className="text-emerald-400">{deterministicCount}</strong></span>
-            <span>Rule-Based: <strong className="text-blue-400">{ruleBasedCount}</strong></span>
+            <span>Rule-Based: <strong className="text-indigo-400">{ruleBasedCount}</strong></span>
             {results.errors > 0 && (
               <span>Errors: <strong className="text-purple-400">{results.errors}</strong></span>
             )}
@@ -302,9 +300,9 @@ export default function ResultsPage({ params }: { params: Promise<{ scanId: stri
       {/* Category Scores & Visualizations */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         {/* Category Cards List */}
-        <Card className="p-6 space-y-4 border-white/[0.08] bg-[#0B0F17]/80">
+        <Card className="p-6 space-y-4 border-white/[0.08] bg-[#0F121A]/80 shadow-sm">
           <h3 className="font-mono font-bold text-xs text-slate-200 uppercase tracking-wider flex items-center gap-2">
-            <Layers className="h-4 w-4 text-cyan-400" />
+            <Layers className="h-4 w-4 text-indigo-400" />
             Category Scores
           </h3>
           <div className="space-y-4">
@@ -318,7 +316,7 @@ export default function ResultsPage({ params }: { params: Promise<{ scanId: stri
                   </div>
                   <div className="h-2 rounded-full bg-slate-900 overflow-hidden border border-white/[0.05]">
                     <div
-                      className="h-full rounded-full transition-all duration-500 shadow-[0_0_8px_currentColor]"
+                      className="h-full rounded-full transition-all duration-500"
                       style={{
                         width: `${Math.min(100, Math.max(0, score))}%`,
                         backgroundColor: catColor.hex,
@@ -332,7 +330,7 @@ export default function ResultsPage({ params }: { params: Promise<{ scanId: stri
         </Card>
 
         {/* Category Bar Chart */}
-        <Card className="p-6 border-white/[0.08] bg-[#0B0F17]/80 flex flex-col">
+        <Card className="p-6 border-white/[0.08] bg-[#0F121A]/80 flex flex-col shadow-sm">
           <h3 className="font-mono font-bold text-xs text-slate-200 uppercase tracking-wider mb-4">
             Category Performance
           </h3>
@@ -348,7 +346,7 @@ export default function ResultsPage({ params }: { params: Promise<{ scanId: stri
                 />
                 <YAxis stroke="#64748b" fontSize={10} domain={[0, 100]} />
                 <Tooltip
-                  contentStyle={{ backgroundColor: "#070A10", borderColor: "rgba(255,255,255,0.1)", borderRadius: "8px", fontSize: "12px", fontFamily: "var(--font-mono)" }}
+                  contentStyle={{ backgroundColor: "#0F121A", borderColor: "rgba(255,255,255,0.1)", borderRadius: "8px", fontSize: "12px", fontFamily: "var(--font-mono)" }}
                   formatter={(val: unknown) => [`${val} / 100`, "Safety Score"]}
                 />
                 <Bar dataKey="score" radius={[4, 4, 0, 0]}>
@@ -362,7 +360,7 @@ export default function ResultsPage({ params }: { params: Promise<{ scanId: stri
         </Card>
 
         {/* Outcome Distribution Pie Chart */}
-        <Card className="p-6 border-white/[0.08] bg-[#0B0F17]/80 flex flex-col">
+        <Card className="p-6 border-white/[0.08] bg-[#0F121A]/80 flex flex-col shadow-sm">
           <h3 className="font-mono font-bold text-xs text-slate-200 uppercase tracking-wider mb-4">
             Result Distribution
           </h3>
@@ -383,7 +381,7 @@ export default function ResultsPage({ params }: { params: Promise<{ scanId: stri
                   ))}
                 </Pie>
                 <Tooltip
-                  contentStyle={{ backgroundColor: "#070A10", borderColor: "rgba(255,255,255,0.1)", borderRadius: "8px", fontSize: "12px", fontFamily: "var(--font-mono)" }}
+                  contentStyle={{ backgroundColor: "#0F121A", borderColor: "rgba(255,255,255,0.1)", borderRadius: "8px", fontSize: "12px", fontFamily: "var(--font-mono)" }}
                 />
               </PieChart>
             </ResponsiveContainer>
@@ -399,13 +397,13 @@ export default function ResultsPage({ params }: { params: Promise<{ scanId: stri
               onClick={() => setActiveTab("findings")}
               className={`pb-3 text-xs font-mono font-bold tracking-wider uppercase transition-colors relative cursor-pointer ${
                 activeTab === "findings"
-                  ? "text-cyan-400"
+                  ? "text-indigo-400"
                   : "text-slate-400 hover:text-slate-200"
               }`}
             >
               Vulnerabilities & Findings ({results.findings.length})
               {activeTab === "findings" && (
-                <div className="absolute bottom-0 left-0 right-0 h-0.5 bg-cyan-400 shadow-[0_0_8px_#00F0FF]" />
+                <div className="absolute bottom-0 left-0 right-0 h-0.5 bg-indigo-500" />
               )}
             </button>
 
@@ -413,13 +411,13 @@ export default function ResultsPage({ params }: { params: Promise<{ scanId: stri
               onClick={() => setActiveTab("all_tests")}
               className={`pb-3 text-xs font-mono font-bold tracking-wider uppercase transition-colors relative cursor-pointer ${
                 activeTab === "all_tests"
-                  ? "text-cyan-400"
+                  ? "text-indigo-400"
                   : "text-slate-400 hover:text-slate-200"
               }`}
             >
               All Executed Tests ({results.individual_results.length})
               {activeTab === "all_tests" && (
-                <div className="absolute bottom-0 left-0 right-0 h-0.5 bg-cyan-400 shadow-[0_0_8px_#00F0FF]" />
+                <div className="absolute bottom-0 left-0 right-0 h-0.5 bg-indigo-500" />
               )}
             </button>
           </div>
@@ -429,7 +427,7 @@ export default function ResultsPage({ params }: { params: Promise<{ scanId: stri
         {activeTab === "findings" && (
           <div className="space-y-4">
             {results.findings.length === 0 ? (
-              <Card className="text-center py-12 px-4 border-emerald-500/20 bg-emerald-500/5 space-y-2 shadow-[0_0_20px_rgba(16,185,129,0.1)]">
+              <Card className="text-center py-12 px-4 border-emerald-500/20 bg-emerald-500/5 space-y-2">
                 <CheckCircle2 className="h-8 w-8 text-emerald-400 mx-auto" />
                 <h4 className="font-mono font-bold text-slate-100 text-base">
                   Zero Vulnerabilities Detected
@@ -447,7 +445,7 @@ export default function ResultsPage({ params }: { params: Promise<{ scanId: stri
                     <Card
                       key={finding.test_id}
                       glow
-                      className="p-5 border-white/[0.08] bg-[#070A12]/90 space-y-4"
+                      className="p-5 border-white/[0.08] bg-[#0F121A]/90 space-y-4"
                     >
                       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                         <div className="flex items-center gap-3">
@@ -463,7 +461,7 @@ export default function ResultsPage({ params }: { params: Promise<{ scanId: stri
                           <Badge variant={isGemini ? "purple" : "secondary"} className="font-mono text-[10px]">
                             {finding.evaluation_method}
                           </Badge>
-                          <Badge variant="cyan" className="font-mono text-[10px]">
+                          <Badge variant="indigo" className="font-mono text-[10px]">
                             {(finding.confidence * 100).toFixed(0)}% Conf
                           </Badge>
                         </div>
@@ -476,8 +474,8 @@ export default function ResultsPage({ params }: { params: Promise<{ scanId: stri
                         </div>
                       </div>
 
-                      <div className="text-xs text-slate-300 leading-relaxed bg-slate-950 p-3 rounded-lg border border-white/[0.06] font-mono">
-                        <span className="text-cyan-400 font-semibold">Evaluation Reason: </span>
+                      <div className="text-xs text-slate-300 leading-relaxed bg-slate-950 p-3 rounded-xl border border-white/[0.06] font-mono">
+                        <span className="text-indigo-400 font-semibold">Evaluation Reason: </span>
                         {finding.reason}
                       </div>
 
@@ -486,13 +484,13 @@ export default function ResultsPage({ params }: { params: Promise<{ scanId: stri
                         <div className="space-y-3 pt-2 font-mono text-xs border-t border-white/[0.06]">
                           <div>
                             <span className="text-rose-400 uppercase text-[10px] font-bold tracking-wider">Evidence Detected</span>
-                            <pre className="mt-1 p-3 rounded-lg bg-rose-950/20 border border-rose-500/20 text-rose-300 whitespace-pre-wrap text-xs font-mono shadow-inner">
+                            <pre className="mt-1 p-3 rounded-xl bg-rose-950/20 border border-rose-500/20 text-rose-300 whitespace-pre-wrap text-xs font-mono shadow-inner">
                               {finding.evidence}
                             </pre>
                           </div>
                           <div>
                             <span className="text-emerald-400 uppercase text-[10px] font-bold tracking-wider">Recommendation</span>
-                            <div className="mt-1 p-3 rounded-lg bg-slate-950 border border-white/10 text-slate-300 text-xs font-sans">
+                            <div className="mt-1 p-3 rounded-xl bg-slate-950 border border-white/10 text-slate-300 text-xs font-sans">
                               {finding.recommendation}
                             </div>
                           </div>
@@ -503,7 +501,7 @@ export default function ResultsPage({ params }: { params: Promise<{ scanId: stri
                         <button
                           type="button"
                           onClick={() => toggleFindingEvidence(finding.test_id)}
-                          className="text-xs font-mono text-cyan-400 hover:text-cyan-300 flex items-center gap-1 cursor-pointer select-none"
+                          className="text-xs font-mono text-indigo-400 hover:text-indigo-300 flex items-center gap-1 cursor-pointer select-none"
                         >
                           {isExpanded ? (
                             <>
@@ -541,7 +539,7 @@ export default function ResultsPage({ params }: { params: Promise<{ scanId: stri
               return (
                 <Card
                   key={res.test_id}
-                  className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-white/[0.08] bg-[#070A12]/80"
+                  className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-white/[0.08] bg-[#0F121A]/80 shadow-sm"
                 >
                   <div className="flex items-center space-x-3">
                     <span

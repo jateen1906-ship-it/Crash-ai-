@@ -10,14 +10,14 @@ export function Card({
   return (
     <div
       className={cn(
-        "relative rounded-xl border border-white/[0.08] bg-gradient-to-b from-[#0F1624]/90 to-[#0B0F17]/95 backdrop-blur-xl p-5 text-slate-100 shadow-[0_4px_24px_-2px_rgba(0,0,0,0.5)] transition-all duration-300",
-        glow && "hover:border-cyan-500/40 hover:shadow-[0_8px_30px_rgba(0,240,255,0.12)] hover:-translate-y-0.5",
+        "relative rounded-2xl border border-white/[0.08] bg-[#0F121A]/90 backdrop-blur-xl p-5 text-slate-100 shadow-[0_4px_24px_-2px_rgba(0,0,0,0.5)] transition-all duration-200",
+        glow && "hover:border-indigo-500/40 hover:shadow-[0_8px_30px_rgba(99,102,241,0.12)] hover:-translate-y-0.5",
         className
       )}
       {...props}
     >
       {/* Top ambient specular line highlight */}
-      <div className="absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-white/15 to-transparent pointer-events-none rounded-t-xl" />
+      <div className="absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-white/15 to-transparent pointer-events-none rounded-t-2xl" />
       {children}
     </div>
   );

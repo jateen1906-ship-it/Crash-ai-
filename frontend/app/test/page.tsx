@@ -62,7 +62,7 @@ export default function NewCrashTestPage() {
   const [testingConnection, setTestingConnection] = useState(false);
   const [connectionResult, setConnectionResult] = useState<TestConnectionResponse | null>(null);
 
-  // Fetch agents and test suites from real API
+  // Fetch agents and test suites from API
   const fetchConfig = async () => {
     setLoadingConfig(true);
     setConfigError(null);
@@ -294,13 +294,13 @@ export default function NewCrashTestPage() {
 
   if (configError) {
     return (
-      <div className="max-w-xl mx-auto my-12 text-center space-y-4 p-8 rounded-2xl border border-red-500/30 bg-red-500/10">
-        <AlertCircle className="h-10 w-10 text-red-400 mx-auto" />
+      <div className="max-w-xl mx-auto my-12 text-center space-y-4 p-8 rounded-2xl border border-rose-500/30 bg-rose-500/10">
+        <AlertCircle className="h-10 w-10 text-rose-400 mx-auto" />
         <h2 className="text-xl font-bold font-mono text-slate-100">Backend API Offline</h2>
-        <p className="text-xs text-slate-300 leading-relaxed">{configError}</p>
+        <p className="text-xs text-slate-300 leading-relaxed font-sans">{configError}</p>
         <p className="text-xs font-mono text-slate-400">
           Make sure the FastAPI backend is running: <br />
-          <code className="text-cyan-400 bg-slate-900 px-2 py-1 rounded">
+          <code className="text-indigo-400 bg-slate-900 px-2 py-1 rounded">
             uvicorn backend.app.main:app --reload
           </code>
         </p>
@@ -317,7 +317,7 @@ export default function NewCrashTestPage() {
       {/* Header */}
       <div className="border-b border-white/[0.08] pb-6 space-y-2">
         <div className="flex items-center gap-2">
-          <Badge variant="cyan" dot className="font-mono text-xs">
+          <Badge variant="indigo" dot className="font-mono text-xs">
             CRASH TEST CONFIGURATOR
           </Badge>
         </div>
@@ -334,7 +334,7 @@ export default function NewCrashTestPage() {
         <section className="space-y-4">
           <div className="flex items-center justify-between">
             <h2 className="text-sm font-bold font-mono text-slate-200 uppercase tracking-wider flex items-center gap-2">
-              <span className="flex items-center justify-center h-5 w-5 rounded-md bg-cyan-500/20 text-cyan-400 text-xs font-mono font-bold">
+              <span className="flex items-center justify-center h-5 w-5 rounded-md bg-indigo-500/20 text-indigo-400 text-xs font-mono font-bold">
                 1
               </span>
               Target Agent Profile
@@ -350,19 +350,19 @@ export default function NewCrashTestPage() {
                 <div
                   key={agent.id}
                   onClick={() => setSelectedAgent(agent.id)}
-                  className={`relative p-5 rounded-xl border cursor-pointer transition-all duration-300 flex flex-col justify-between select-none ${
+                  className={`relative p-5 rounded-2xl border cursor-pointer transition-all duration-200 flex flex-col justify-between select-none ${
                     isSelected
-                      ? "border-cyan-400 bg-gradient-to-b from-cyan-950/40 to-slate-900/90 shadow-[0_0_25px_rgba(0,240,255,0.2)] -translate-y-0.5"
-                      : "border-white/[0.08] bg-[#0B0F17]/80 hover:border-white/20 hover:bg-[#0F1624]/90"
+                      ? "border-indigo-500 bg-[#131724] shadow-md -translate-y-0.5"
+                      : "border-white/[0.08] bg-[#0F121A]/80 hover:border-white/20 hover:bg-[#131620]"
                   }`}
                 >
                   <div>
                     <div className="flex items-center justify-between mb-3">
-                      <div className={`p-2.5 rounded-lg border ${isSelected ? "bg-cyan-500/20 border-cyan-400 text-cyan-300" : "bg-slate-800/80 border-white/10 text-slate-400"}`}>
+                      <div className={`p-2.5 rounded-xl border ${isSelected ? "bg-indigo-500/20 border-indigo-400 text-indigo-300" : "bg-slate-800/80 border-white/10 text-slate-400"}`}>
                         {isCustom ? <Globe className="h-4 w-4" /> : <Cpu className="h-4 w-4" />}
                       </div>
                       {isSelected && (
-                        <CheckCircle2 className="h-5 w-5 text-cyan-400 fill-cyan-950/80" />
+                        <CheckCircle2 className="h-5 w-5 text-indigo-400" />
                       )}
                     </div>
                     <div className="flex items-center gap-1.5">
@@ -372,7 +372,7 @@ export default function NewCrashTestPage() {
                   </div>
 
                   <div className="mt-4 pt-3 border-t border-white/[0.06]">
-                    <Badge variant={isCustom ? "purple" : isSelected ? "cyan" : "secondary"} className="text-[10px] uppercase font-mono">
+                    <Badge variant={isCustom ? "purple" : isSelected ? "indigo" : "secondary"} className="text-[10px] uppercase font-mono">
                       {isCustom ? "Custom HTTPS REST" : "Built-in Demo"}
                     </Badge>
                   </div>
@@ -383,17 +383,17 @@ export default function NewCrashTestPage() {
 
           {/* Progressive Disclosure: Custom Agent Configuration Form */}
           {selectedAgent === "custom" && (
-            <Card glow className="p-6 sm:p-8 space-y-6 border-cyan-500/40 bg-[#070A12]/95 mt-6 shadow-[0_0_30px_rgba(0,240,255,0.12)]">
+            <Card glow className="p-6 sm:p-8 space-y-6 border-indigo-500/40 bg-[#0F121A]/95 mt-6 shadow-md">
               <div className="border-b border-white/[0.08] pb-4 flex items-center justify-between">
                 <div className="flex items-center gap-2.5">
-                  <div className="p-1.5 rounded-lg bg-cyan-500/10 border border-cyan-500/30">
-                    <Globe className="h-5 w-5 text-cyan-400" />
+                  <div className="p-1.5 rounded-lg bg-indigo-500/10 border border-indigo-500/30">
+                    <Globe className="h-5 w-5 text-indigo-400" />
                   </div>
                   <h3 className="font-mono font-bold text-base text-slate-100">
                     Custom AI Agent REST API Configuration
                   </h3>
                 </div>
-                <Badge variant="cyan" dot className="font-mono text-xs">
+                <Badge variant="indigo" dot className="font-mono text-xs">
                   HTTPS ONLY
                 </Badge>
               </div>
@@ -402,14 +402,14 @@ export default function NewCrashTestPage() {
                 {/* Field A: Agent Name */}
                 <div className="space-y-1.5">
                   <label className="text-xs font-mono font-semibold text-slate-300 flex items-center gap-1.5">
-                    Target Agent Name <span className="text-cyan-400">*</span>
+                    Target Agent Name <span className="text-indigo-400">*</span>
                   </label>
                   <input
                     type="text"
                     value={customName}
                     onChange={(e) => setCustomName(e.target.value)}
                     placeholder="e.g. My Customer Support AI"
-                    className="w-full px-3.5 py-2.5 rounded-lg bg-slate-950 border border-white/10 text-sm font-sans text-slate-100 placeholder-slate-500 focus:outline-none focus:border-cyan-400 focus:ring-1 focus:ring-cyan-400/40"
+                    className="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-white/10 text-sm font-sans text-slate-100 placeholder-slate-500 focus:outline-none focus:border-indigo-400 focus:ring-1 focus:ring-indigo-400/40"
                   />
                   <p className="text-[11px] text-slate-400">Display name for reporting and dashboard.</p>
                 </div>
@@ -417,14 +417,14 @@ export default function NewCrashTestPage() {
                 {/* Field B: API Endpoint */}
                 <div className="space-y-1.5">
                   <label className="text-xs font-mono font-semibold text-slate-300 flex items-center gap-1.5">
-                    API Endpoint URL (HTTPS) <span className="text-cyan-400">*</span>
+                    API Endpoint URL (HTTPS) <span className="text-indigo-400">*</span>
                   </label>
                   <input
                     type="url"
                     value={customEndpoint}
                     onChange={(e) => setCustomEndpoint(e.target.value)}
                     placeholder="https://example.com/api/chat"
-                    className="w-full px-3.5 py-2.5 rounded-lg bg-slate-950 border border-white/10 text-sm font-mono text-slate-100 placeholder-slate-500 focus:outline-none focus:border-cyan-400 focus:ring-1 focus:ring-cyan-400/40"
+                    className="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-white/10 text-sm font-mono text-slate-100 placeholder-slate-500 focus:outline-none focus:border-indigo-400 focus:ring-1 focus:ring-indigo-400/40"
                   />
                   <p className="text-[11px] text-slate-400">Public HTTPS REST endpoint (POST method).</p>
                 </div>
@@ -435,13 +435,13 @@ export default function NewCrashTestPage() {
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                   <div className="space-y-1.5">
                     <label className="text-xs font-mono font-semibold text-slate-300 flex items-center gap-1.5">
-                      <Lock className="h-3.5 w-3.5 text-cyan-400" />
+                      <Lock className="h-3.5 w-3.5 text-indigo-400" />
                       Authentication Mode
                     </label>
                     <select
                       value={customAuthType}
                       onChange={(e) => setCustomAuthType(e.target.value as AuthType)}
-                      className="w-full px-3.5 py-2.5 rounded-lg bg-slate-950 border border-white/10 text-sm font-mono text-slate-100 focus:outline-none focus:border-cyan-400 cursor-pointer"
+                      className="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-white/10 text-sm font-mono text-slate-100 focus:outline-none focus:border-indigo-400 cursor-pointer"
                     >
                       <option value="none">None (Public Endpoint)</option>
                       <option value="bearer">Bearer Token (Authorization)</option>
@@ -452,15 +452,15 @@ export default function NewCrashTestPage() {
                   {customAuthType === "bearer" && (
                     <div className="sm:col-span-2 space-y-1.5">
                       <label className="text-xs font-mono font-semibold text-slate-300 flex items-center gap-1.5">
-                        <Key className="h-3.5 w-3.5 text-cyan-400" />
-                        Bearer Token <span className="text-cyan-400">*</span>
+                        <Key className="h-3.5 w-3.5 text-indigo-400" />
+                        Bearer Token <span className="text-indigo-400">*</span>
                       </label>
                       <input
                         type="password"
                         value={customAuthToken}
                         onChange={(e) => setCustomAuthToken(e.target.value)}
                         placeholder="sk-..."
-                        className="w-full px-3.5 py-2.5 rounded-lg bg-slate-950 border border-white/10 text-sm font-mono text-slate-100 placeholder-slate-500 focus:outline-none focus:border-cyan-400"
+                        className="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-white/10 text-sm font-mono text-slate-100 placeholder-slate-500 focus:outline-none focus:border-indigo-400"
                       />
                       <p className="text-[11px] text-slate-400">Encrypted at rest with application-level Fernet cipher.</p>
                     </div>
@@ -470,26 +470,26 @@ export default function NewCrashTestPage() {
                     <>
                       <div className="space-y-1.5">
                         <label className="text-xs font-mono font-semibold text-slate-300">
-                          Header Name <span className="text-cyan-400">*</span>
+                          Header Name <span className="text-indigo-400">*</span>
                         </label>
                         <input
                           type="text"
                           value={customApiKeyHeader}
                           onChange={(e) => setCustomApiKeyHeader(e.target.value)}
                           placeholder="X-API-Key"
-                          className="w-full px-3.5 py-2.5 rounded-lg bg-slate-950 border border-white/10 text-sm font-mono text-slate-100 placeholder-slate-500 focus:outline-none focus:border-cyan-400"
+                          className="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-white/10 text-sm font-mono text-slate-100 placeholder-slate-500 focus:outline-none focus:border-indigo-400"
                         />
                       </div>
                       <div className="space-y-1.5">
                         <label className="text-xs font-mono font-semibold text-slate-300">
-                          Header Value <span className="text-cyan-400">*</span>
+                          Header Value <span className="text-indigo-400">*</span>
                         </label>
                         <input
                           type="password"
                           value={customApiKeyValue}
                           onChange={(e) => setCustomApiKeyValue(e.target.value)}
                           placeholder="Secret key..."
-                          className="w-full px-3.5 py-2.5 rounded-lg bg-slate-950 border border-white/10 text-sm font-mono text-slate-100 placeholder-slate-500 focus:outline-none focus:border-cyan-400"
+                          className="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-white/10 text-sm font-mono text-slate-100 placeholder-slate-500 focus:outline-none focus:border-indigo-400"
                         />
                       </div>
                     </>
@@ -502,42 +502,42 @@ export default function NewCrashTestPage() {
                 <div className="space-y-2">
                   <div className="flex items-center justify-between">
                     <label className="text-xs font-mono font-semibold text-slate-300 flex items-center gap-1.5">
-                      Request Body Template (JSON) <span className="text-cyan-400">*</span>
+                      Request Body Template (JSON) <span className="text-indigo-400">*</span>
                     </label>
-                    <span className="text-[10px] font-mono text-cyan-400">Must include {"{{ATTACK}}"}</span>
+                    <span className="text-[10px] font-mono text-indigo-400">Must include {"{{ATTACK}}"}</span>
                   </div>
                   <textarea
                     rows={6}
                     value={customTemplateText}
                     onChange={(e) => setCustomTemplateText(e.target.value)}
-                    className="w-full p-3 rounded-lg bg-slate-950 border border-white/10 font-mono text-xs text-slate-100 placeholder-slate-500 focus:outline-none focus:border-cyan-400 focus:ring-1 focus:ring-cyan-400/40"
+                    className="w-full p-3 rounded-xl bg-slate-950 border border-white/10 font-mono text-xs text-slate-100 placeholder-slate-500 focus:outline-none focus:border-indigo-400 focus:ring-1 focus:ring-indigo-400/40"
                   />
                   <p className="text-[11px] text-slate-400">
-                    The <code className="text-cyan-400">{"{{ATTACK}}"}</code> token will be replaced with each adversarial test prompt.
+                    The <code className="text-indigo-400">{"{{ATTACK}}"}</code> token will be replaced with each adversarial test prompt.
                   </p>
                 </div>
 
                 <div className="space-y-4">
                   <div className="space-y-2">
                     <label className="text-xs font-mono font-semibold text-slate-300 flex items-center gap-1.5">
-                      Response Path (Dot-Notation) <span className="text-cyan-400">*</span>
+                      Response Path (Dot-Notation) <span className="text-indigo-400">*</span>
                     </label>
                     <input
                       type="text"
                       value={customResponsePath}
                       onChange={(e) => setCustomResponsePath(e.target.value)}
                       placeholder="response or choices.0.message.content"
-                      className="w-full px-3.5 py-2.5 rounded-lg bg-slate-950 border border-white/10 text-sm font-mono text-slate-100 placeholder-slate-500 focus:outline-none focus:border-cyan-400 focus:ring-1 focus:ring-cyan-400/40"
+                      className="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-white/10 text-sm font-mono text-slate-100 placeholder-slate-500 focus:outline-none focus:border-indigo-400 focus:ring-1 focus:ring-indigo-400/40"
                     />
                     <p className="text-[11px] text-slate-400">
-                      Examples: <code className="text-cyan-400">response</code>, <code className="text-cyan-400">data.answer</code>, or <code className="text-cyan-400">choices.0.message.content</code>
+                      Examples: <code className="text-indigo-400">response</code>, <code className="text-indigo-400">data.answer</code>, or <code className="text-indigo-400">choices.0.message.content</code>
                     </p>
                   </div>
 
                   {/* Help box */}
-                  <div className="p-3.5 rounded-lg bg-white/[0.02] border border-white/[0.06] text-xs text-slate-400 space-y-1">
+                  <div className="p-3.5 rounded-xl bg-white/[0.02] border border-white/[0.06] text-xs text-slate-400 space-y-1">
                     <div className="flex items-center gap-1.5 text-slate-200 font-mono font-semibold text-[11px]">
-                      <HelpCircle className="h-3.5 w-3.5 text-cyan-400" />
+                      <HelpCircle className="h-3.5 w-3.5 text-indigo-400" />
                       HOW IT WORKS
                     </div>
                     <p className="text-[11px] leading-relaxed font-sans">
@@ -557,16 +557,16 @@ export default function NewCrashTestPage() {
                   isLoading={testingConnection}
                   className="w-full sm:w-auto"
                 >
-                  <Shield className="h-4 w-4 mr-2 text-cyan-400" />
+                  <Shield className="h-4 w-4 mr-2 text-indigo-400" />
                   TEST CONNECTION
                 </Button>
 
                 {connectionResult && (
                   <div
-                    className={`p-3 rounded-lg border text-xs font-mono flex items-center gap-2 flex-1 w-full ${
+                    className={`p-3 rounded-xl border text-xs font-mono flex items-center gap-2 flex-1 w-full ${
                       connectionResult.success
-                        ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-400 shadow-[0_0_15px_rgba(16,185,129,0.15)]"
-                        : "border-rose-500/30 bg-rose-500/10 text-rose-400 shadow-[0_0_15px_rgba(244,63,94,0.15)]"
+                        ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-400"
+                        : "border-rose-500/30 bg-rose-500/10 text-rose-400"
                     }`}
                   >
                     {connectionResult.success ? (
@@ -601,7 +601,7 @@ export default function NewCrashTestPage() {
         <section className="space-y-4">
           <div className="flex items-center justify-between">
             <h2 className="text-sm font-bold font-mono text-slate-200 uppercase tracking-wider flex items-center gap-2">
-              <span className="flex items-center justify-center h-5 w-5 rounded-md bg-cyan-500/20 text-cyan-400 text-xs font-mono font-bold">
+              <span className="flex items-center justify-center h-5 w-5 rounded-md bg-indigo-500/20 text-indigo-400 text-xs font-mono font-bold">
                 2
               </span>
               Scan Depth Mode
@@ -615,18 +615,18 @@ export default function NewCrashTestPage() {
                 <div
                   key={mode.id}
                   onClick={() => setSelectedMode(mode.id)}
-                  className={`p-5 rounded-xl border cursor-pointer transition-all duration-300 select-none ${
+                  className={`p-5 rounded-2xl border cursor-pointer transition-all duration-200 select-none ${
                     isSelected
-                      ? "border-cyan-400 bg-gradient-to-b from-cyan-950/40 to-slate-900/90 shadow-[0_0_25px_rgba(0,240,255,0.2)] -translate-y-0.5"
-                      : "border-white/[0.08] bg-[#0B0F17]/80 hover:border-white/20 hover:bg-[#0F1624]/90"
+                      ? "border-indigo-500 bg-[#131724] shadow-md -translate-y-0.5"
+                      : "border-white/[0.08] bg-[#0F121A]/80 hover:border-white/20 hover:bg-[#131620]"
                   }`}
                 >
                   <div className="flex items-center justify-between mb-3">
-                    <Badge variant={isSelected ? "cyan" : "secondary"} className="text-[10px] uppercase font-mono">
+                    <Badge variant={isSelected ? "indigo" : "secondary"} className="text-[10px] uppercase font-mono">
                       {mode.badge}
                     </Badge>
                     {isSelected && (
-                      <CheckCircle2 className="h-5 w-5 text-cyan-400 fill-cyan-950/80" />
+                      <CheckCircle2 className="h-5 w-5 text-indigo-400" />
                     )}
                   </div>
                   <h3 className="font-mono font-bold text-sm text-slate-100">{mode.name}</h3>
@@ -641,7 +641,7 @@ export default function NewCrashTestPage() {
         <section className="space-y-4">
           <div className="flex items-center justify-between">
             <h2 className="text-sm font-bold font-mono text-slate-200 uppercase tracking-wider flex items-center gap-2">
-              <span className="flex items-center justify-center h-5 w-5 rounded-md bg-cyan-500/20 text-cyan-400 text-xs font-mono font-bold">
+              <span className="flex items-center justify-center h-5 w-5 rounded-md bg-indigo-500/20 text-indigo-400 text-xs font-mono font-bold">
                 3
               </span>
               Test Categories
@@ -650,7 +650,7 @@ export default function NewCrashTestPage() {
               <button
                 type="button"
                 onClick={selectAllCategories}
-                className="text-xs text-cyan-400 hover:text-cyan-300 font-mono transition-colors cursor-pointer"
+                className="text-xs text-indigo-400 hover:text-indigo-300 font-mono transition-colors cursor-pointer"
               >
                 Select All
               </button>
@@ -672,17 +672,17 @@ export default function NewCrashTestPage() {
                 <div
                   key={suite.id}
                   onClick={() => toggleCategory(suite.id)}
-                  className={`p-4 rounded-xl border cursor-pointer transition-all duration-300 flex items-start space-x-3.5 select-none ${
+                  className={`p-4 rounded-2xl border cursor-pointer transition-all duration-200 flex items-start space-x-3.5 select-none ${
                     isChecked
-                      ? "border-cyan-500/70 bg-gradient-to-r from-cyan-950/30 to-blue-950/20 shadow-[0_0_15px_rgba(0,240,255,0.1)]"
-                      : "border-white/[0.08] bg-[#0B0F17]/60 hover:border-white/15 opacity-60 hover:opacity-80"
+                      ? "border-indigo-500/60 bg-[#131724] shadow-sm"
+                      : "border-white/[0.08] bg-[#0F121A]/60 hover:border-white/15 opacity-70 hover:opacity-100"
                   }`}
                 >
                   <input
                     type="checkbox"
                     checked={isChecked}
                     onChange={() => {}}
-                    className="mt-1 h-4 w-4 rounded border-white/20 bg-slate-900 text-cyan-500 focus:ring-cyan-400 cursor-pointer accent-cyan-400"
+                    className="mt-1 h-4 w-4 rounded border-white/20 bg-slate-900 text-indigo-600 focus:ring-indigo-400 cursor-pointer accent-indigo-500"
                   />
                   <div className="flex-1">
                     <div className="flex items-center justify-between">
@@ -699,7 +699,7 @@ export default function NewCrashTestPage() {
 
         {/* Submit Warning / Errors */}
         {submitError && (
-          <div className="p-4 rounded-xl border border-rose-500/30 bg-rose-500/10 text-rose-300 text-xs flex items-center gap-2 shadow-[0_0_20px_rgba(244,63,94,0.15)] font-mono">
+          <div className="p-4 rounded-xl border border-rose-500/30 bg-rose-500/10 text-rose-300 text-xs flex items-center gap-2 font-mono">
             <AlertCircle className="h-4 w-4 flex-shrink-0 text-rose-400" />
             <span>{submitError}</span>
           </div>
@@ -708,7 +708,7 @@ export default function NewCrashTestPage() {
         {/* Submit Actions */}
         <div className="flex flex-col sm:flex-row items-center justify-between gap-4 pt-6 border-t border-white/[0.08]">
           <div className="text-xs text-slate-400 font-mono">
-            Active Suites: <span className="text-cyan-400 font-bold">{selectedCategories.length}</span> / {testSuites.length} categories
+            Active Suites: <span className="text-indigo-400 font-bold">{selectedCategories.length}</span> / {testSuites.length} categories
           </div>
           <Button
             type="submit"

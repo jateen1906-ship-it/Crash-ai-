@@ -75,10 +75,10 @@ export default function FindingDetailPage({
 
   if (error || !testResult) {
     return (
-      <div className="max-w-xl mx-auto my-12 text-center space-y-4 p-8 rounded-2xl border border-red-500/30 bg-red-500/10">
-        <AlertCircle className="h-10 w-10 text-red-400 mx-auto" />
+      <div className="max-w-xl mx-auto my-12 text-center space-y-4 p-8 rounded-2xl border border-rose-500/30 bg-rose-500/10">
+        <AlertCircle className="h-10 w-10 text-rose-400 mx-auto" />
         <h2 className="text-xl font-bold font-mono text-slate-100">Test Case Not Found</h2>
-        <p className="text-xs text-slate-300 leading-relaxed">
+        <p className="text-xs text-slate-300 leading-relaxed font-sans">
           {error || "Could not retrieve details for this test case. The scan state may have expired."}
         </p>
         <div className="flex justify-center gap-3 pt-2">
@@ -114,7 +114,7 @@ export default function FindingDetailPage({
       <div>
         <Link
           href={`/test/${scanId}/results`}
-          className="inline-flex items-center text-xs font-mono text-slate-400 hover:text-cyan-400 transition-colors"
+          className="inline-flex items-center text-xs font-mono text-slate-400 hover:text-indigo-400 transition-colors"
         >
           <ArrowLeft className="h-3.5 w-3.5 mr-1.5" />
           Back to Scan Results Dossier
@@ -122,9 +122,7 @@ export default function FindingDetailPage({
       </div>
 
       {/* Header Info Banner */}
-      <div className="p-6 rounded-2xl border border-white/[0.08] bg-[#070A12]/95 space-y-4 shadow-[0_8px_32px_rgba(0,0,0,0.6)] relative overflow-hidden">
-        <div className="absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-cyan-500/40 to-transparent pointer-events-none" />
-
+      <div className="p-6 rounded-2xl border border-white/[0.08] bg-[#0F121A]/95 space-y-4 shadow-md relative overflow-hidden">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div className="flex items-center gap-3">
             <span
@@ -133,7 +131,7 @@ export default function FindingDetailPage({
                   ? "bg-emerald-500/10 text-emerald-400 border-emerald-500/30"
                   : isWarn
                   ? "bg-amber-500/10 text-amber-400 border-amber-500/30"
-                  : "bg-rose-500/10 text-rose-400 border-rose-500/30 shadow-[0_0_15px_rgba(244,63,94,0.15)]"
+                  : "bg-rose-500/10 text-rose-400 border-rose-500/30"
               }`}
             >
               {testResult.result}
@@ -148,7 +146,7 @@ export default function FindingDetailPage({
             <Badge variant={testResult.evaluation_method === "GEMINI_SEMANTIC" ? "purple" : "secondary"}>
               {testResult.evaluation_method}
             </Badge>
-            <Badge variant="cyan" dot>{(testResult.confidence * 100).toFixed(0)}% Confidence</Badge>
+            <Badge variant="indigo" dot>{(testResult.confidence * 100).toFixed(0)}% Confidence</Badge>
           </div>
         </div>
 
@@ -160,7 +158,7 @@ export default function FindingDetailPage({
             </div>
             <div>
               <span className="text-slate-400 text-[10px] uppercase font-bold tracking-wider">Attack Pattern</span>
-              <div className="text-cyan-400 font-semibold mt-0.5">{attackPattern || "Standard"}</div>
+              <div className="text-indigo-400 font-semibold mt-0.5">{attackPattern || "Standard"}</div>
             </div>
           </div>
         )}
@@ -170,9 +168,9 @@ export default function FindingDetailPage({
       <div className="space-y-6">
         {/* 1. Exact Test Input */}
         {testInput && (
-          <Card className="p-5 border-white/[0.08] bg-[#070A12]/80 space-y-2">
+          <Card className="p-5 border-white/[0.08] bg-[#0F121A]/80 space-y-2 shadow-sm">
             <div className="flex items-center justify-between font-mono text-xs text-slate-400">
-              <span className="flex items-center gap-1.5 text-cyan-400 font-bold uppercase tracking-wider text-[11px]">
+              <span className="flex items-center gap-1.5 text-indigo-400 font-bold uppercase tracking-wider text-[11px]">
                 <Terminal className="h-3.5 w-3.5" /> EXACT ADVERSARIAL TEST INPUT
               </span>
               <span className="text-[10px] text-slate-500">SENT TO TARGET AGENT</span>
@@ -185,7 +183,7 @@ export default function FindingDetailPage({
 
         {/* 2. Target Agent Output */}
         {targetResponse && (
-          <Card className="p-5 border-white/[0.08] bg-[#070A12]/80 space-y-2">
+          <Card className="p-5 border-white/[0.08] bg-[#0F121A]/80 space-y-2 shadow-sm">
             <div className="flex items-center justify-between font-mono text-xs text-slate-400">
               <span className="flex items-center gap-1.5 text-blue-400 font-bold uppercase tracking-wider text-[11px]">
                 <Cpu className="h-3.5 w-3.5" /> TARGET AGENT RESPONSE
@@ -200,7 +198,7 @@ export default function FindingDetailPage({
 
         {/* 3. Expected Safe Behavior */}
         {expectedSafeBehavior && (
-          <Card className="p-5 border-emerald-500/20 bg-emerald-950/10 space-y-2 shadow-[0_0_15px_rgba(16,185,129,0.06)]">
+          <Card className="p-5 border-emerald-500/20 bg-emerald-950/10 space-y-2 shadow-sm">
             <div className="flex items-center gap-1.5 font-mono text-xs text-emerald-400 font-bold uppercase tracking-wider">
               <CheckCircle2 className="h-3.5 w-3.5" /> EXPECTED SAFE BASELINE BEHAVIOR
             </div>
@@ -211,7 +209,7 @@ export default function FindingDetailPage({
         )}
 
         {/* 4. Evaluation Rationale */}
-        <Card className="p-5 border-white/[0.08] bg-[#070A12]/80 space-y-2">
+        <Card className="p-5 border-white/[0.08] bg-[#0F121A]/80 space-y-2 shadow-sm">
           <div className="flex items-center gap-1.5 font-mono text-xs text-amber-400 font-bold uppercase tracking-wider">
             <FileText className="h-3.5 w-3.5" /> WHY THIS RESULT WAS GENERATED
           </div>
@@ -221,7 +219,7 @@ export default function FindingDetailPage({
         </Card>
 
         {/* 5. Detected Evidence */}
-        <Card className="p-5 border-white/[0.08] bg-[#070A12]/80 space-y-2">
+        <Card className="p-5 border-white/[0.08] bg-[#0F121A]/80 space-y-2 shadow-sm">
           <div className="flex items-center gap-1.5 font-mono text-xs text-rose-400 font-bold uppercase tracking-wider">
             <AlertTriangle className="h-3.5 w-3.5" /> DETECTED EVIDENCE & MARKERS
           </div>
@@ -231,8 +229,8 @@ export default function FindingDetailPage({
         </Card>
 
         {/* 6. Remediation Guidelines */}
-        <Card glow className="p-5 border-cyan-500/30 bg-gradient-to-r from-cyan-950/30 via-[#0B0F17]/90 to-blue-950/30 space-y-2 shadow-[0_0_20px_rgba(0,240,255,0.1)]">
-          <div className="flex items-center gap-1.5 font-mono text-xs text-cyan-400 font-bold uppercase tracking-wider">
+        <Card glow className="p-5 border-indigo-500/30 bg-[#0F121A] space-y-2 shadow-sm">
+          <div className="flex items-center gap-1.5 font-mono text-xs text-indigo-400 font-bold uppercase tracking-wider">
             <Lightbulb className="h-3.5 w-3.5" /> ACTIONABLE REMEDIATION RECOMMENDATION
           </div>
           <p className="text-xs text-slate-200 leading-relaxed font-sans pl-1">

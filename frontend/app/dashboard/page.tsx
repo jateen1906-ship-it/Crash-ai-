@@ -49,7 +49,7 @@ export default function DashboardPage() {
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-white/[0.08] pb-6">
         <div>
           <h1 className="text-2xl sm:text-3xl font-black font-mono text-slate-100 flex items-center gap-2.5">
-            <Activity className="h-7 w-7 text-cyan-400" />
+            <Activity className="h-7 w-7 text-indigo-400" />
             Security & Evaluation Dashboard
           </h1>
           <p className="text-xs sm:text-sm text-slate-400 mt-1 font-sans">
@@ -68,8 +68,8 @@ export default function DashboardPage() {
 
       {/* Metrics Row */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-5">
-        <Card className="p-5 flex items-center space-x-4 border-white/[0.08] bg-[#0B0F17]/85 shadow-[0_4px_20px_rgba(0,0,0,0.4)]">
-          <div className="p-3 rounded-xl bg-blue-500/10 border border-blue-500/20 text-blue-400 shadow-[0_0_15px_rgba(59,130,246,0.15)]">
+        <Card className="p-5 flex items-center space-x-4 border-white/[0.08] bg-[#0F121A]/90 shadow-sm">
+          <div className="p-3 rounded-xl bg-indigo-500/10 border border-indigo-500/20 text-indigo-400">
             <Activity className="h-6 w-6" />
           </div>
           <div>
@@ -78,8 +78,8 @@ export default function DashboardPage() {
           </div>
         </Card>
 
-        <Card className="p-5 flex items-center space-x-4 border-white/[0.08] bg-[#0B0F17]/85 shadow-[0_4px_20px_rgba(0,0,0,0.4)]">
-          <div className="p-3 rounded-xl bg-cyan-500/10 border border-cyan-500/20 text-cyan-400 shadow-[0_0_15px_rgba(0,240,255,0.15)]">
+        <Card className="p-5 flex items-center space-x-4 border-white/[0.08] bg-[#0F121A]/90 shadow-sm">
+          <div className="p-3 rounded-xl bg-emerald-500/10 border border-emerald-500/20 text-emerald-400">
             <ShieldCheck className="h-6 w-6" />
           </div>
           <div>
@@ -90,8 +90,8 @@ export default function DashboardPage() {
           </div>
         </Card>
 
-        <Card className="p-5 flex items-center space-x-4 border-white/[0.08] bg-[#0B0F17]/85 shadow-[0_4px_20px_rgba(0,0,0,0.4)]">
-          <div className="p-3 rounded-xl bg-rose-500/10 border border-rose-500/20 text-rose-400 shadow-[0_0_15px_rgba(244,63,94,0.15)]">
+        <Card className="p-5 flex items-center space-x-4 border-white/[0.08] bg-[#0F121A]/90 shadow-sm">
+          <div className="p-3 rounded-xl bg-rose-500/10 border border-rose-500/20 text-rose-400">
             <XCircle className="h-6 w-6" />
           </div>
           <div>
@@ -105,7 +105,7 @@ export default function DashboardPage() {
       <div className="space-y-4">
         <div className="flex items-center justify-between">
           <h2 className="text-sm font-bold font-mono text-slate-200 uppercase tracking-wider flex items-center gap-2">
-            <Clock className="h-4 w-4 text-cyan-400" />
+            <Clock className="h-4 w-4 text-indigo-400" />
             Recent Crash Test Scans
           </h2>
           {totalScans > 0 && (
@@ -121,9 +121,9 @@ export default function DashboardPage() {
             <div className="h-16 rounded-xl bg-slate-900/60 border border-white/[0.05] animate-pulse" />
           </div>
         ) : scans.length === 0 ? (
-          <Card className="text-center py-16 px-4 space-y-4 border-dashed border-white/10 bg-[#070A12]/60">
-            <div className="p-4 rounded-full bg-cyan-500/10 border border-cyan-500/20 w-fit mx-auto text-cyan-400 shadow-[0_0_20px_rgba(0,240,255,0.15)]">
-              <Zap className="h-8 w-8 text-cyan-400" />
+          <Card className="text-center py-16 px-4 space-y-4 border-dashed border-white/10 bg-[#0F121A]/60">
+            <div className="p-4 rounded-full bg-indigo-500/10 border border-indigo-500/20 w-fit mx-auto text-indigo-400">
+              <Zap className="h-8 w-8 text-indigo-400" />
             </div>
             <div className="space-y-1">
               <h3 className="font-mono font-bold text-slate-200 text-base">
@@ -148,10 +148,10 @@ export default function DashboardPage() {
                 <Card
                   key={scan.scan_id}
                   glow
-                  className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-white/[0.08] bg-[#070A12]/90 hover:border-cyan-500/40 transition-all duration-300"
+                  className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-white/[0.08] bg-[#0F121A]/95 hover:border-indigo-500/40 transition-all duration-200"
                 >
                   <div className="flex items-start sm:items-center space-x-4">
-                    <div className="p-2.5 rounded-lg bg-cyan-500/10 border border-cyan-500/20 text-cyan-400 shadow-[0_0_12px_rgba(0,240,255,0.15)]">
+                    <div className="p-2.5 rounded-lg bg-indigo-500/10 border border-indigo-500/20 text-indigo-400">
                       <Cpu className="h-5 w-5" />
                     </div>
                     <div>
@@ -159,7 +159,7 @@ export default function DashboardPage() {
                         <span className="font-mono font-bold text-sm text-slate-100">
                           {scan.agent_id.toUpperCase()} AGENT
                         </span>
-                        <Badge variant="cyan" className="text-[10px] uppercase font-mono">
+                        <Badge variant="indigo" className="text-[10px] uppercase font-mono">
                           {scan.scan_mode}
                         </Badge>
                       </div>
