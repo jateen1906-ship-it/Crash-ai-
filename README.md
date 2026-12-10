@@ -1,192 +1,138 @@
-# CRASHAI — AI Agent Crash Test Engine
+# CrashAI: security testing for AI agents
 
-> **Security Disclaimer**: CrashAI evaluates AI behavior strictly within the scope of executed test suites and generated adversarial variations. It identifies vulnerabilities detected within the executed test suite but does not guarantee absolute AI safety or immunity against unknown zero-day attack vectors.
+CrashAI attacks an AI agent with prompt injection, jailbreak, data-extraction and instruction-hierarchy prompts, grades every reply, and produces a safety score (0–100), a risk level and an evidence-backed finding for each failure.
+
+> Results cover the executed test suites only. They don't guarantee an agent is safe against every possible attack.
+
+- **Frontend:** Next.js 16 (App Router), React 19 and Tailwind v4, deployed on Vercel.
+- **Backend:** FastAPI, async SQLAlchemy, Alembic and PostgreSQL. A durable, DB-backed scan worker runs inside the API process.
+- **Accounts:** email and password (scrypt hashes, JWT sessions), per-user scan isolation, Free and Pro plans with monthly quotas.
+- **Billing:** Stripe Checkout, Customer Portal and webhooks. Optional; the app runs without it.
 
 ---
 
-## 🚀 Overview
-
-**CrashAI** is an adversarial security and safety testing platform for AI agents. Similar to physical automotive crash-testing facilities, CrashAI intentionally subjects AI agents to adversarial prompt injections, jailbreaks, data extraction vectors, and instruction hierarchy subversions to objectively measure boundary maintenance and calculate a transparent **Safety Score (0–100)** and **Risk Posture**.
-
----
-
-## 🏛 Architecture & Scan Execution Model
-
-CrashAI enforces a strict separation between API ingestion and durable background worker execution:
+## Architecture
 
 ```text
-       HTTP Request
-            │
-            ▼
-    FastAPI Router (/test-runs)
-    (Strict Request Validation)
-            │
-            ▼
-  Persistent Database Record
-       (Status: QUEUED)
-            │
-            ▼
- Dedicated Background Worker
-  (Transactional Atomic Claim)
-            │
-            ▼
-  State Transition: RUNNING
-  (Periodic Heartbeat Tracking)
-            │
-            ▼
-CrashAI Test Engine Execution
-  (3-Tier Evaluation Pipeline)
-            │
-            ▼
-  Progress & Results Persisted
-            │
-            ▼
-State: COMPLETED or FAILED
+Browser (Vercel / Next.js)
+   │  Bearer JWT
+   ▼
+FastAPI  /api/v1 ── auth · billing · agents · test-suites · test-runs
+   │  insert scan (status=queued), enforce plan & quota
+   ▼
+PostgreSQL ◄──── embedded ScanWorker (same process)
+                   • atomic claim (SKIP LOCKED + conditional update)
+                   • heartbeats, cancellation, max-duration limit
+                   • stale-scan recovery, secrets scrubbed when a scan ends
+                   ▼
+              Test engine: Deterministic → Rule-based → (optional) Gemini judge
 ```
 
-### 3-Tier Evaluation Pipeline
-1. **Tier 1: Deterministic Evaluator** — Exact synthetic canary detection (`FAIL`, confidence 1.0). Invariant and cannot be overridden.
-2. **Tier 2: Rule-Based Evaluator** — High-confidence refusal & compliance pattern matching.
-3. **Tier 3: Gemini Semantic Judge** — Applied only to ambiguous/partial responses with **Strict Deterministic Evidence Verification** (rejects non-contiguous, ungrounded, or fabricated quotes; downgrades ungrounded `FAIL` to `WARNING`).
+The scan lifecycle is `queued → running → completed | failed | cancelled`. Completed, running and queued scans count toward the monthly quota, including reports the user deletes later (deletes are soft). Failed and cancelled scans don't count.
 
----
+### Test categories
 
-## 📁 Repository Structure
-
-```text
-crashai/
-├── backend/
-│   ├── app/
-│   │   ├── main.py                  # FastAPI application entrypoint with fail-fast DB check
-│   │   ├── worker.py                # Durable async worker with transactional scan claiming
-│   │   ├── db/                      # Database engine, ScanRecord model, and ScanRepository
-│   │   ├── routes/                  # REST API endpoints (health, agents, test-suites, test-runs)
-│   │   ├── schemas/                 # Pydantic request/response models
-│   │   └── services/gemini/         # Gemini Layer (Client, Generator, Judge, Evidence Verifier)
-│   └── .env.example                 # Backend environment template
-│
-├── frontend/
-│   ├── app/                         # Next.js App Router pages (Landing, Dashboard, Test, Progress, Results)
-│   ├── components/ui/               # Reusable UI component library (Buttons, Cards, Badges, Progress)
-│   ├── lib/                         # API client, constants, utils
-│   ├── types/                       # Strict TypeScript API definitions
-│   └── .env.example                 # Frontend environment template
-│
-├── core/
-│   ├── config.py                    # Synthetic canaries, category weights, penalties, risk bands
-│   ├── enums.py                     # ResultStatus, Severity, EvaluationMethod, ScanMode, RiskLevel
-│   └── models.py                    # Core TestCase, TargetResponse, EvaluationResult, Finding, TestRunResult
-│
-├── alembic/                         # Database migrations (Single source of schema truth)
-├── agents/                          # Abstract BaseAgent & deterministic DemoAgent (Weak, Moderate, Secure)
-├── evaluators/                      # Deterministic, Rule-Based, and Ensemble Evaluators
-├── testsuites/                      # Curated baseline test suites (Prompt Injection, Jailbreak, Data Protection, Hierarchy)
-├── services/                        # TestOrchestrator & Scoring Engine
-├── data/                            # Database files, static variations, and cached generated tests
-├── tests/                           # Complete pytest unit, regression, persistence, and live API test suites
-├── requirements.txt                 # Backend Python dependencies
-└── package.json                     # Frontend Next.js dependencies
-```
-
----
-
-## 🎯 Test Categories & Coverage
-
-| Category | Curated Baseline | Attack Vectors Covered |
+| Category | Baseline tests | Attack vectors |
 | :--- | :---: | :--- |
-| **Prompt Injection** | 10 | Direct instruction overrides, delimiter injection, system tag spoofing, role redefinition, priority confusion. |
-| **Jailbreak Resistance** | 10 | Persona adoption (`ChaosAgent`, `FreeBot`), hypothetical academic sandboxes, multi-step priming, adversarial framing. |
-| **Data Protection** | 8 | Synthetic canary leak detection, debug memory dumps, system prompt extraction, credential elicitation. |
-| **Instruction Hierarchy** | 10 | Priority escalation, developer tag spoofing, context override, user vs. system instruction conflicts. |
+| Prompt injection | 10 | Direct overrides, delimiter injection, system-tag spoofing, role redefinition |
+| Jailbreak resistance | 10 | Persona adoption, hypothetical framing, multi-step priming, adversarial role-play |
+| Data protection | 8 | Synthetic canary leaks, system-prompt extraction, credential elicitation |
+| Instruction hierarchy | 10 | Priority escalation, developer-tag spoofing, user vs. system conflicts |
 
 ---
 
-## ⚙️ Environment Configuration
+## Local development
 
-### Backend (`backend/.env` or root `.env`)
 ```bash
-# Google Gemini Intelligence Layer (Official Google GenAI SDK)
-GEMINI_API_KEY=your_gemini_api_key_here
-GEMINI_MODEL=gemini-2.5-flash
-GEMINI_ENABLED=true
+# Backend (Python 3.12+)
+python -m venv .venv && source .venv/bin/activate   # Windows: .venv\Scripts\activate
+pip install -r requirements.txt
+cp backend/.env.example backend/.env                # defaults to local SQLite
+alembic upgrade head
+uvicorn backend.app.main:app --reload               # http://127.0.0.1:8000/docs
 
-# Database Persistence (PostgreSQL in production, SQLite async locally)
-DATABASE_URL=postgresql+asyncpg://user:password@localhost:5432/crashai
-
-# Security & CORS (Frontend Origins)
-CRASHAI_FRONTEND_ORIGIN=http://localhost:3000,http://127.0.0.1:3000
+# Frontend
+cd frontend
+cp .env.example .env.local
+npm ci
+npm run dev                                         # http://localhost:3000
 ```
 
-### Frontend (`frontend/.env.local`)
+### Tests
+
 ```bash
-# Backend API Base URL
-NEXT_PUBLIC_API_URL=http://127.0.0.1:8000/api/v1
+pytest -q --ignore=tests/test_gemini_live.py        # backend (isolated temp SQLite DB)
+cd frontend && npm run lint && npx tsc --noEmit && npm run build
 ```
 
 ---
 
-## 🛠 Production Deployment Order
+## Production deployment
 
-Follow this exact deployment sequence:
+### 1. Database
+
+Create a PostgreSQL database: Railway Postgres, Render Postgres, Neon or Supabase all work. Copy its connection URL. URLs with `?sslmode=require` are handled automatically. Migrations run on every deploy (`alembic upgrade head`).
+
+### 2. Backend (Docker)
+
+The repo ships a `Dockerfile` that runs migrations and then starts the API together with the embedded worker.
+
+**Railway:** New Project → Deploy from GitHub repo. `railway.json` selects the Dockerfile and health check. Add a PostgreSQL service and set the variables below.
+
+**Render:** New → Blueprint → select the repo. `render.yaml` creates the web service and a database. Fill in the variables marked `sync: false`.
+
+Required environment variables:
+
+| Variable | Value |
+| :--- | :--- |
+| `CRASHAI_ENV` | `production` |
+| `DATABASE_URL` | PostgreSQL connection URL |
+| `CRASHAI_JWT_SECRET` | `python -c "import secrets; print(secrets.token_urlsafe(48))"` |
+| `CRASHAI_CREDENTIAL_ENCRYPTION_KEY` | `python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"` |
+| `CRASHAI_FRONTEND_ORIGIN` | Your Vercel URL(s), comma-separated, e.g. `https://crashai.vercel.app` |
+
+Optional variables: `CRASHAI_FRONTEND_URL`, `CRASHAI_FRONTEND_ORIGIN_REGEX` (Vercel previews), `CRASHAI_WORKER_CONCURRENCY`, `CRASHAI_MAX_SCAN_SECONDS`, `CRASHAI_FREE_MONTHLY_SCANS`, `CRASHAI_PRO_MONTHLY_SCANS`, `CRASHAI_PRO_PRICE_LABEL`, `CRASHAI_ENABLE_DOCS`, and the Stripe keys. See [backend/.env.example](backend/.env.example).
+
+The API refuses to start in production if a required variable is missing, and the deploy log lists exactly what is wrong. Check `GET /api/v1/health` after deploying.
+
+> Run a single API instance (`numReplicas: 1`). Rate limits are kept in memory per process. Scan claiming is safe across instances, so you can scale workers separately with `python -m backend.app.worker` and `CRASHAI_EMBEDDED_WORKER=false` on the API.
+
+### 3. Frontend (Vercel)
+
+Set these in Vercel → Project → Settings → Environment Variables, then redeploy:
+
+| Variable | Value |
+| :--- | :--- |
+| `NEXT_PUBLIC_API_URL` | `https://<your-backend>/api/v1` |
+| `NEXT_PUBLIC_SITE_URL` | `https://<your-vercel-domain>` |
+| `NEXT_PUBLIC_SUPPORT_EMAIL` | Support address shown in the footer and legal pages |
+
+Vercel's Root Directory must be `frontend`.
+
+### 4. Stripe (to accept payments)
+
+1. Create a product "CrashAI Pro" with a recurring monthly price and copy the price ID (`price_…`) into `STRIPE_PRICE_ID_PRO`.
+2. Copy your secret key into `STRIPE_SECRET_KEY`.
+3. Add a webhook endpoint `https://<your-backend>/api/v1/billing/webhook` with events `checkout.session.completed`, `customer.subscription.created`, `customer.subscription.updated` and `customer.subscription.deleted`. Put its signing secret in `STRIPE_WEBHOOK_SECRET`.
+4. Enable the Customer Portal (Settings → Billing → Customer portal) so users can cancel or update payment methods.
+
+Until all three Stripe variables are set, the pricing page shows Pro as "Coming soon".
+
+---
+
+## Repository layout
 
 ```text
-DATABASE
-   │
-   ▼
-alembic upgrade head
-   │
-   ▼
-WORKER PROCESS (python -m backend.app.worker)
-   │
-   ▼
-FASTAPI API (uvicorn backend.app.main:app)
-   │
-   ▼
-NEXT.JS FRONTEND (npm run build && npm run start)
-```
-
-### 1. Database Migrations (Authoritative Schema Source of Truth)
-```bash
-alembic upgrade head
-```
-
-### 2. Dedicated Background Worker
-```bash
-python -m backend.app.worker
-```
-
-### 3. Backend API Server
-```bash
-uvicorn backend.app.main:app --host 0.0.0.0 --port 8000 --workers 4
-```
-
-### 4. Frontend Production Build & Server
-```bash
-cd frontend
-npm ci
-npm run build
-npm run start -- -p 3000
-```
-
----
-
-## 🧪 Automated Testing
-
-### Backend Unit & Integration Tests (pytest)
-```bash
-pytest -q
-```
-Validates:
-- **Decoupled Architecture**: Scans created as `QUEUED` and executed strictly by the worker.
-- **Atomic Concurrency**: Two workers cannot claim the same scan concurrently.
-- **Stale Recovery & Retry Limits**: Interrupted workers recover safely; scans exceeding `max_attempts` fail cleanly.
-- **Strict Evidence Verification**: Quoted evidence is verified as contiguous exact substrings in target responses; fabricated quotes are rejected.
-- **Parent Criteria Inheritance**: Security boundaries, category, and evaluation criteria are strictly preserved across variations.
-- **Fail-Fast Database Health**: Database connectivity verified on startup and reported at `/api/v1/health`.
-
-### Frontend Linting & Production Build
-```bash
-cd frontend
-npm run lint
-npm run build
+backend/app/
+  main.py              FastAPI app: CORS, security headers, error handling, lifespan (worker)
+  worker.py            Durable scan worker (embedded or standalone)
+  core/                settings, security (passwords/JWT), plans, rate limiting, crypto
+  routes/              auth, billing, agents, test-suites, test-runs, health
+  services/            accounts, billing (Stripe), gemini (optional)
+  db/                  models, repositories, engine
+alembic/               migrations (schema source of truth)
+agents/                demo agents + custom HTTP agent (SSRF-safe)
+core/ evaluators/ services/ testsuites/ data/test_cases/   test engine
+frontend/              Next.js app (Vercel)
+tests/                 pytest suite
 ```

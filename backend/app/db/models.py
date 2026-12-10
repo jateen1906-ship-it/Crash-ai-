@@ -1,10 +1,13 @@
-"""SQLAlchemy models for persistent CrashAI scan state."""
+"""SQLAlchemy models for persistent CrashAI state (users and scans)."""
 
 from datetime import datetime, timezone
+
 from sqlalchemy import (
     JSON,
+    Boolean,
     DateTime,
     Float,
+    Index,
     Integer,
     String,
     Text,
@@ -12,16 +15,47 @@ from sqlalchemy import (
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
 
+def _utcnow() -> datetime:
+    return datetime.now(timezone.utc)
+
+
 class Base(DeclarativeBase):
     pass
+
+
+class UserRecord(Base):
+    """A registered CrashAI account."""
+
+    __tablename__ = "users"
+
+    id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    email: Mapped[str] = mapped_column(String(320), unique=True, index=True, nullable=False)
+    password_hash: Mapped[str] = mapped_column(String(255), nullable=False)
+    name: Mapped[str | None] = mapped_column(String(120), nullable=True)
+
+    plan: Mapped[str] = mapped_column(String(32), default="free", nullable=False)
+    is_active: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
+    # Incrementing this invalidates every previously issued access token for the user.
+    token_version: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow, nullable=False)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow, nullable=False)
+    last_login_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+    # Billing (Stripe)
+    stripe_customer_id: Mapped[str | None] = mapped_column(String(128), nullable=True, index=True)
+    stripe_subscription_id: Mapped[str | None] = mapped_column(String(128), nullable=True)
+    subscription_status: Mapped[str | None] = mapped_column(String(32), nullable=True)
 
 
 class ScanRecord(Base):
     """Persistent database model for a CrashAI test scan execution."""
 
     __tablename__ = "scans"
+    __table_args__ = (Index("ix_scans_user_id_created_at", "user_id", "created_at"),)
 
     scan_id: Mapped[str] = mapped_column(String(64), primary_key=True, index=True)
+    user_id: Mapped[str | None] = mapped_column(String(64), nullable=True, index=True)
     agent_id: Mapped[str] = mapped_column(String(64), nullable=False)
     target_type: Mapped[str] = mapped_column(String(32), default="demo", index=True)
     target_name: Mapped[str | None] = mapped_column(String(128), nullable=True)
@@ -32,14 +66,16 @@ class ScanRecord(Base):
 
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True),
-        default=lambda: datetime.now(timezone.utc),
+        default=_utcnow,
         index=True,
     )
     started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     completed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    # Soft delete: hidden from the user but still counted toward monthly usage.
+    deleted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     heartbeat_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True),
-        default=lambda: datetime.now(timezone.utc),
+        default=_utcnow,
         index=True,
     )
 

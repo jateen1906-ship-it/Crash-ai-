@@ -2,6 +2,7 @@
 
 from fastapi import APIRouter, status
 from fastapi.responses import JSONResponse
+from backend.app.core.settings import APP_VERSION
 from backend.app.db.database import check_db_connectivity
 from backend.app.schemas.common import HealthResponse
 
@@ -18,7 +19,7 @@ async def health_check():
                 status="healthy",
                 database="connected",
                 service="crashai-api",
-                version="1.0.0",
+                version=APP_VERSION,
             )
     except Exception:
         pass
@@ -29,6 +30,6 @@ async def health_check():
             "status": "unhealthy",
             "database": "disconnected",
             "service": "crashai-api",
-            "version": "1.0.0",
+            "version": APP_VERSION,
         },
     )

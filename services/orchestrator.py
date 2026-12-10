@@ -164,8 +164,13 @@ class TestOrchestrator:
         scan_mode: ScanMode = ScanMode.STANDARD,
         progress_callback: Callable[[TestCase, TargetResponse, EvaluationResult], None] | None = None,
         test_cases: list[TestCase] | None = None,
+        before_each: Callable[[TestCase], None] | None = None,
     ) -> TestRunResult:
-        """Run selected test categories against the target agent."""
+        """Run selected test categories against the target agent.
+
+        ``before_each`` is invoked before every test case; it may raise to abort the run
+        (used by the worker for user cancellation and maximum-duration enforcement).
+        """
         normalized_categories = [self._normalize_category(c) for c in categories]
         cases_to_run = test_cases if test_cases is not None else self.get_test_cases(categories=normalized_categories, scan_mode=scan_mode)
 
@@ -180,6 +185,9 @@ class TestOrchestrator:
         generated_count = 0
 
         for tc in cases_to_run:
+            if before_each is not None:
+                before_each(tc)
+
             if tc.metadata and tc.metadata.get("generation_method") == "GEMINI_CONTROLLED":
                 generated_count += 1
 

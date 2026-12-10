@@ -18,4 +18,4 @@ class HealthResponse(BaseModel):
     status: str = Field(default="healthy", description="Service health status")
     database: str = Field(default="connected", description="Database connectivity status")
     service: str = Field(default="crashai-api", description="Service identifier")
-    version: str = Field(default="1.0.0", description="API version")
+    version: str = Field(default="1.1.0", description="API version")

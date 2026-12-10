@@ -1,17 +1,9 @@
 """Configuration and environment management for Gemini intelligence layer."""
 
 import os
-from pathlib import Path
-from dotenv import load_dotenv
 
-# Search for .env in backend/ or root
-for env_path in [
-    Path(__file__).resolve().parent.parent.parent.parent / "backend" / ".env",
-    Path(__file__).resolve().parent.parent.parent.parent / ".env",
-]:
-    if env_path.exists():
-        load_dotenv(dotenv_path=env_path)
-        break
+# Importing settings loads backend/.env and ./.env (without overriding real env vars).
+from backend.app.core import settings as _settings  # noqa: F401
 
 
 class GeminiConfig:

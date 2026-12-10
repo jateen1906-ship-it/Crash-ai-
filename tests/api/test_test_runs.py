@@ -2,12 +2,25 @@
 
 import asyncio
 import uuid
+
+import pytest
 from fastapi.testclient import TestClient
+
+from backend.app.db.repository import ScanRepository, UserRepository
 from backend.app.main import app
-from backend.app.db.repository import ScanRepository
 from backend.app.worker import ScanWorker
+from tests.conftest import register_user
 
 client = TestClient(app)
+
+
+@pytest.fixture(autouse=True)
+def _authenticated_client():
+    """Every test in this module runs as a freshly registered user."""
+    ctx = register_user(client)
+    client.headers.update(ctx["headers"])
+    yield ctx
+    client.headers.pop("Authorization", None)
 
 
 def _execute_scan_sync(scan_id: str) -> None:
@@ -247,7 +260,9 @@ def test_full_all_categories_standard_scan():
     assert len(results["findings"]) == 0
 
 
-def test_deep_scan_mode_executes_variations():
+def test_deep_scan_mode_executes_variations(_authenticated_client):
+    # Deep scans require the Pro plan.
+    asyncio.run(UserRepository.update_user(_authenticated_client["user"]["id"], plan="pro"))
     response = client.post(
         "/api/v1/test-runs",
         json={

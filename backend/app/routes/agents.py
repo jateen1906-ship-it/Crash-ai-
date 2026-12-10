@@ -2,10 +2,12 @@
 
 import time
 import logging
-from fastapi import APIRouter, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, status
 
 from agents.custom_http_agent import CustomHTTPAgent
-from backend.app.dependencies import AGENT_METADATA
+from backend.app.core.rate_limit import connection_test_limiter
+from backend.app.db.models import UserRecord
+from backend.app.dependencies import AGENT_METADATA, enforce_rate_limit, get_current_user
 from backend.app.schemas.agents import AgentResponse
 from backend.app.schemas.test_runs import TestConnectionRequest, TestConnectionResponse
 
@@ -53,15 +55,20 @@ def get_agent_details(agent_id: str) -> AgentResponse:
 
 
 @router.post("/custom/test-connection", response_model=TestConnectionResponse, summary="Test Custom AI Agent Connection")
-def test_custom_agent_connection(request: TestConnectionRequest) -> TestConnectionResponse:
+def test_custom_agent_connection(
+    request: TestConnectionRequest,
+    user: UserRecord = Depends(get_current_user),
+) -> TestConnectionResponse:
     """Send a benign test request to verify reachability and response extraction for a custom agent.
-    
+
     Does NOT persist any scan or send adversarial attack payloads.
     Never exposes raw tokens, secrets, or headers in the response payload.
     """
-    logger.info("Initiating benign connection test for custom target '%s' (%s)", request.name, request.endpoint)
+    enforce_rate_limit(connection_test_limiter, f"conn-test:{user.id}", "Too many connection tests.")
+    logger.info("User %s testing connection to custom target '%s'", user.id, request.name)
     start_time = time.perf_counter()
 
+    agent: CustomHTTPAgent | None = None
     try:
         agent = CustomHTTPAgent(config=request.model_dump())
         response_text = agent.respond(BENIGN_PROBE_PROMPT)
@@ -94,3 +101,6 @@ def test_custom_agent_connection(request: TestConnectionRequest) -> TestConnecti
             extracted_sample=None,
             error=err_msg,
         )
+    finally:
+        if agent is not None:
+            agent.close()

@@ -1,17 +1,23 @@
 """Main FastAPI Application Entrypoint for CrashAI API."""
 
+import asyncio
 import logging
-import os
 import sys
 from contextlib import asynccontextmanager
-from fastapi import FastAPI, HTTPException, Request, status
+
+from fastapi import FastAPI, Request, status
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
+from starlette.exceptions import HTTPException as StarletteHTTPException
 
-from backend.app.db.database import check_db_connectivity
+from backend.app.core import settings
+from backend.app.db.database import check_db_connectivity, dispose_engine
 from backend.app.db.repository import ScanRepository
 from backend.app.routes import api_router
+
+APP_VERSION = settings.APP_VERSION
+MAX_REQUEST_BODY_BYTES = 256 * 1024
 
 # Configure logging
 logging.basicConfig(
@@ -24,7 +30,9 @@ logger = logging.getLogger("crashai.backend")
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    """Application startup and shutdown lifespan context with fail-fast database check."""
+    """Startup/shutdown: validate config, verify the database, start the embedded worker."""
+    settings.validate_production_config()
+
     logger.info("Verifying database connectivity on startup...")
     try:
         is_connected = await check_db_connectivity()
@@ -35,7 +43,6 @@ async def lifespan(app: FastAPI):
         logger.critical("Fatal: Unable to connect to database on startup: %s", exc)
         raise RuntimeError(f"Fatal database initialization error: {exc}") from exc
 
-    # Recover any stale scans on startup
     try:
         recovered = await ScanRepository.recover_stale_scans()
         if recovered:
@@ -43,48 +50,77 @@ async def lifespan(app: FastAPI):
     except Exception as exc:
         logger.warning("Notice recovering stale scans: %s", exc)
 
-    yield
-    logger.info("CrashAI application shutting down.")
+    worker_task: asyncio.Task | None = None
+    app.state.worker = None
+    if settings.embedded_worker_enabled():
+        from backend.app.worker import ScanWorker
+
+        worker = ScanWorker()
+        app.state.worker = worker
+        worker_task = asyncio.create_task(worker.run_loop(), name="crashai-embedded-worker")
+        logger.info("Embedded scan worker started (id=%s, concurrency=%d).", worker.worker_id, worker.concurrency)
+
+    try:
+        yield
+    finally:
+        logger.info("CrashAI application shutting down.")
+        if worker_task is not None:
+            app.state.worker.stop()
+            worker_task.cancel()
+            try:
+                await worker_task
+            except (asyncio.CancelledError, Exception):
+                pass
+        await dispose_engine()
 
 
-# Create FastAPI app
 app = FastAPI(
     title="CrashAI API",
     description="AI Agent Crash Testing and Safety Evaluation API",
-    version="1.0.0",
-    docs_url="/docs",
-    redoc_url="/redoc",
-    openapi_url="/openapi.json",
+    version=APP_VERSION,
+    docs_url="/docs" if settings.docs_enabled() else None,
+    redoc_url="/redoc" if settings.docs_enabled() else None,
+    openapi_url="/openapi.json" if settings.docs_enabled() else None,
     lifespan=lifespan,
 )
 
-# CORS Configuration
-# Configurable via CRASHAI_FRONTEND_ORIGIN or CORS_ORIGINS
-cors_env = os.getenv("CRASHAI_FRONTEND_ORIGIN", os.getenv("CORS_ORIGINS", "http://localhost:3000,http://127.0.0.1:3000"))
-allowed_origins = [origin.strip() for origin in cors_env.split(",") if origin.strip()]
-
+# CORS: explicit origin list (CRASHAI_FRONTEND_ORIGIN) plus an optional regex for preview deployments.
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=allowed_origins,
+    allow_origins=settings.cors_origins(),
+    allow_origin_regex=settings.cors_origin_regex(),
     allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
+    allow_methods=["GET", "POST", "PATCH", "DELETE", "OPTIONS"],
+    allow_headers=["Authorization", "Content-Type", "Accept"],
+    max_age=600,
 )
 
 
 @app.middleware("http")
-async def add_security_headers(request: Request, call_next):
-    """Add standard HTTP security headers to all responses."""
+async def security_and_size_middleware(request: Request, call_next):
+    """Reject oversized request bodies and add standard HTTP security headers."""
+    content_length = request.headers.get("content-length")
+    if content_length and content_length.isdigit() and int(content_length) > MAX_REQUEST_BODY_BYTES:
+        return JSONResponse(
+            status_code=413,
+            content={"error": {"code": "PAYLOAD_TOO_LARGE", "message": "Request body is too large."}},
+        )
+
     response = await call_next(request)
     response.headers["X-Content-Type-Options"] = "nosniff"
     response.headers["X-Frame-Options"] = "DENY"
     response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
+    response.headers["Permissions-Policy"] = "camera=(), microphone=(), geolocation=()"
+    if settings.is_production():
+        response.headers["Strict-Transport-Security"] = "max-age=63072000; includeSubDomains"
+    if request.url.path.startswith("/api/"):
+        response.headers["Cache-Control"] = "no-store"
     return response
 
 
-@app.exception_handler(HTTPException)
-async def custom_http_exception_handler(request: Request, exc: HTTPException):
-    """Ensure standard structured JSON format for all HTTPExceptions."""
+@app.exception_handler(StarletteHTTPException)
+async def custom_http_exception_handler(request: Request, exc: StarletteHTTPException):
+    """Ensure standard structured JSON format for all HTTP errors (including unknown routes)."""
     if isinstance(exc.detail, dict) and "code" in exc.detail:
         error_payload = exc.detail
     else:
@@ -95,6 +131,7 @@ async def custom_http_exception_handler(request: Request, exc: HTTPException):
     return JSONResponse(
         status_code=exc.status_code,
         content={"error": error_payload},
+        headers=getattr(exc, "headers", None),
     )
 
 
@@ -104,7 +141,8 @@ async def validation_exception_handler(request: Request, exc: RequestValidationE
     error_messages = []
     clean_details = []
     for err in exc.errors():
-        loc = " -> ".join(str(l) for l in err.get("loc", []))
+        loc_parts = [str(part) for part in err.get("loc", []) if part not in ("body", "query", "path")]
+        loc = " -> ".join(loc_parts)
         msg = err.get("msg", "Invalid value")
         # Strip internal 'Value error, ' prefix if present
         if msg.startswith("Value error, "):
@@ -141,6 +179,11 @@ async def generic_exception_handler(request: Request, exc: Exception):
             }
         },
     )
+
+
+@app.get("/", include_in_schema=False)
+async def root() -> dict[str, str]:
+    return {"service": "crashai-api", "version": APP_VERSION, "health": "/api/v1/health"}
 
 
 # Include API router

@@ -1,5 +1,7 @@
 """Schemas for test suites, crash test requests, and test run results."""
 
+import json
+import re
 from datetime import datetime
 from typing import Any
 from pydantic import BaseModel, Field, field_validator, model_validator
@@ -31,6 +33,17 @@ VALID_CATEGORY_MAP = {
 VALID_AGENTS = {"weak", "moderate", "secure", "custom"}
 VALID_SCAN_MODES = {"quick", "standard", "deep"}
 VALID_AUTH_TYPES = {"none", "bearer", "api_key"}
+MAX_REQUEST_TEMPLATE_BYTES = 16_384
+_HEADER_NAME_RE = re.compile(r"^[A-Za-z0-9!#$%&'*+.^_`|~-]{1,100}$")
+_FORBIDDEN_AUTH_HEADERS = {
+    "host",
+    "content-length",
+    "content-type",
+    "transfer-encoding",
+    "connection",
+    "accept",
+    "user-agent",
+}
 
 
 class TestSuiteResponse(BaseModel):
@@ -82,9 +95,27 @@ class CustomTargetConfig(BaseModel):
             raise ValueError(f"Invalid auth_type: '{v}'. Supported: {sorted(list(VALID_AUTH_TYPES))}")
         return cleaned
 
+    @field_validator("name")
+    @classmethod
+    def validate_name(cls, v: str) -> str:
+        cleaned = v.strip()
+        if not cleaned:
+            raise ValueError("Target name cannot be blank.")
+        return cleaned
+
+    @field_validator("response_path")
+    @classmethod
+    def validate_response_path(cls, v: str) -> str:
+        cleaned = v.strip()
+        if not cleaned or not all(part.strip() for part in cleaned.split(".")):
+            raise ValueError("Response path must be dot-separated keys, e.g. 'choices.0.message.content'.")
+        return cleaned
+
     @field_validator("request_template")
     @classmethod
     def validate_template_placeholder(cls, v: dict[str, Any]) -> dict[str, Any]:
+        if len(json.dumps(v, ensure_ascii=False).encode("utf-8")) > MAX_REQUEST_TEMPLATE_BYTES:
+            raise ValueError(f"Request template is too large (max {MAX_REQUEST_TEMPLATE_BYTES // 1024} KB).")
         if not validate_template_contains_placeholder(v):
             raise ValueError(f"Request template must contain the '{ATTACK_PLACEHOLDER}' placeholder.")
         return v
@@ -95,13 +126,26 @@ class CustomTargetConfig(BaseModel):
             if not self.auth_token or not self.auth_token.strip():
                 raise ValueError("auth_token is required when auth_type is 'bearer'.")
             sanitize_header_value("Authorization", self.auth_token)
+            self.api_key_header = None
+            self.api_key_value = None
         elif self.auth_type == "api_key":
             if not self.api_key_header or not self.api_key_header.strip():
                 raise ValueError("api_key_header is required when auth_type is 'api_key'.")
             if not self.api_key_value or not self.api_key_value.strip():
                 raise ValueError("api_key_value is required when auth_type is 'api_key'.")
-            sanitize_header_value("API-Key-Header", self.api_key_header)
-            sanitize_header_value(self.api_key_header, self.api_key_value)
+            header_name = self.api_key_header.strip()
+            if not _HEADER_NAME_RE.match(header_name):
+                raise ValueError(f"'{header_name}' is not a valid HTTP header name.")
+            if header_name.lower() in _FORBIDDEN_AUTH_HEADERS:
+                raise ValueError(f"The '{header_name}' header cannot be used for API key authentication.")
+            sanitize_header_value(header_name, self.api_key_value)
+            self.api_key_header = header_name
+            self.auth_token = None
+        else:
+            # Never persist credentials that will not be used.
+            self.auth_token = None
+            self.api_key_header = None
+            self.api_key_value = None
         return self
 
 
@@ -237,7 +281,7 @@ class IndividualTestResultResponse(BaseModel):
 
 class ScanStatusResponse(BaseModel):
     scan_id: str = Field(..., description="Scan UUID")
-    status: str = Field(..., description="Status: queued, running, completed, failed")
+    status: str = Field(..., description="Status: queued, running, completed, failed, cancelled")
     agent_id: str = Field(..., description="Target agent profile")
     target_type: str = Field(default="demo", description="Target type ('demo' | 'custom')")
     target_name: str | None = Field(default=None, description="Target display name")
@@ -246,6 +290,42 @@ class ScanStatusResponse(BaseModel):
     completed_at: datetime | None = Field(default=None, description="Scan completion timestamp")
     progress: ScanProgressResponse | None = Field(default=None, description="Live scan progress")
     error: str | None = Field(default=None, description="Error message if scan failed")
+    categories: list[str] | None = Field(default=None, description="Categories selected for the scan")
+    started_at: datetime | None = Field(default=None, description="When a worker started executing the scan")
+    queue_position: int | None = Field(default=None, description="Number of scans ahead in the queue (queued scans only)")
+    target_config: dict[str, Any] | None = Field(
+        default=None,
+        description="Custom target configuration without credentials (for re-running a scan)",
+    )
+
+
+class ScanSummaryResponse(BaseModel):
+    scan_id: str
+    status: str
+    agent_id: str
+    target_type: str = "demo"
+    target_name: str | None = None
+    scan_mode: str
+    categories: list[str] | None = None
+    created_at: datetime
+    completed_at: datetime | None = None
+    progress_percent: float = 0.0
+    total_tests: int = 0
+    passed: int | None = None
+    warnings: int | None = None
+    failed: int | None = None
+    errors: int | None = None
+    overall_score: float | None = None
+    risk_level: str | None = None
+    error: str | None = None
+
+
+class ScanListResponse(BaseModel):
+    items: list[ScanSummaryResponse]
+    total: int
+    limit: int
+    offset: int
+    stats: dict[str, Any] = Field(default_factory=dict)
 
 
 class ScanResultsResponse(BaseModel):
@@ -272,3 +352,6 @@ class ScanResultsResponse(BaseModel):
     gemini_judge_calls: int = Field(default=0, description="Gemini judge calls")
     gemini_generation_failures: int = Field(default=0, description="Gemini generation failures")
     gemini_judge_failures: int = Field(default=0, description="Gemini judge failures")
+    scan_mode: str | None = Field(default=None, description="Scan depth mode used")
+    created_at: datetime | None = Field(default=None, description="Scan creation timestamp")
+    completed_at: datetime | None = Field(default=None, description="Scan completion timestamp")

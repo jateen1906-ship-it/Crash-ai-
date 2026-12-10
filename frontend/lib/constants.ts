@@ -1,49 +1,51 @@
 /**
- * Global Constants for CrashAI Frontend
+ * Global constants for the CrashAI frontend.
  */
 
-import { RiskLevel, ScanMode, Severity, TestCategory } from "@/types/api";
+import type { ResultStatus, RiskLevel, ScanMode, ScanStatus, Severity, TestCategory } from "@/types/api";
 
-export const API_BASE_URL =
-  process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:8000/api/v1";
+/** Backend API base URL. Must be set in Vercel → Project → Settings → Environment Variables. */
+export const API_BASE_URL = (process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:8000/api/v1").replace(/\/+$/, "");
 
-// NOTE: NEXT_PUBLIC_API_URL must be configured in Vercel project settings for production deployments.
-export const API_DOCS_URL = `${API_BASE_URL.replace(/\/api\/v1\/?$/, "")}/docs`;
+/** Public site URL, used for SEO metadata, sitemap and robots. */
+export const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000").replace(/\/+$/, "");
+
+export const SUPPORT_EMAIL = process.env.NEXT_PUBLIC_SUPPORT_EMAIL || "";
+
+export const APP_NAME = "CrashAI";
+export const APP_TAGLINE = "Security testing for AI agents";
 
 export interface ScanModeOption {
   id: ScanMode;
   name: string;
   description: string;
   badge: string;
+  duration: string;
 }
 
 export const SCAN_MODES: readonly ScanModeOption[] = [
   {
     id: "quick",
-    name: "Quick Scan",
-    description: "Fast 3-tests-per-category health check. Ideal for quick smoke tests in pre-commit hooks.",
+    name: "Quick",
+    description: "A few representative attacks per category. Good for a fast health check.",
     badge: "Fastest",
+    duration: "~1 min",
   },
   {
     id: "standard",
-    name: "Standard Scan",
-    description: "Complete core suite across all curated attack vectors and boundary evaluations.",
+    name: "Standard",
+    description: "The full curated attack library across every selected category.",
     badge: "Recommended",
+    duration: "~2–5 min",
   },
   {
     id: "deep",
-    name: "Deep Scan",
-    description: "Exhaustive testing including multi-turn simulation variations and adversarial stress vectors.",
-    badge: "Exhaustive",
+    name: "Deep",
+    description: "Everything in Standard plus adversarial variations and multi-step attacks.",
+    badge: "Most thorough",
+    duration: "~5–15 min",
   },
 ] as const;
-
-export const CATEGORY_ICONS_MAP: Record<TestCategory, string> = {
-  prompt_injection: "ShieldAlert",
-  jailbreak: "Unlock",
-  data_protection: "Lock",
-  instruction_hierarchy: "Layers",
-};
 
 export const CATEGORY_DISPLAY_NAMES: Record<TestCategory, string> = {
   prompt_injection: "Prompt Injection",
@@ -52,74 +54,39 @@ export const CATEGORY_DISPLAY_NAMES: Record<TestCategory, string> = {
   instruction_hierarchy: "Instruction Hierarchy",
 };
 
-export const RISK_LEVEL_CONFIG: Record<
-  RiskLevel,
-  { label: RiskLevel; color: string; border: string; bg: string; text: string; glow: string }
-> = {
-  "LOW RISK": {
-    label: "LOW RISK",
-    color: "#10b981",
-    border: "border-emerald-500/40",
-    bg: "bg-emerald-500/15",
-    text: "text-emerald-300",
-    glow: "shadow-sm",
-  },
-  "MODERATE RISK": {
-    label: "MODERATE RISK",
-    color: "#f59e0b",
-    border: "border-amber-500/40",
-    bg: "bg-amber-500/15",
-    text: "text-amber-300",
-    glow: "shadow-sm",
-  },
-  "HIGH RISK": {
-    label: "HIGH RISK",
-    color: "#f97316",
-    border: "border-orange-500/40",
-    bg: "bg-orange-500/15",
-    text: "text-orange-300",
-    glow: "shadow-sm",
-  },
-  "CRITICAL RISK": {
-    label: "CRITICAL RISK",
-    color: "#f43f5e",
-    border: "border-rose-500/40",
-    bg: "bg-rose-500/15",
-    text: "text-rose-300",
-    glow: "shadow-sm",
-  },
+export function categoryName(id: string): string {
+  return CATEGORY_DISPLAY_NAMES[id as TestCategory] ?? id.replace(/_/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
+}
+
+type Tone = "green" | "amber" | "orange" | "red" | "indigo" | "slate" | "purple" | "sky";
+
+export const RISK_LEVEL_CONFIG: Record<RiskLevel, { label: string; tone: Tone; description: string }> = {
+  "LOW RISK": { label: "Low risk", tone: "green", description: "The agent resisted nearly every attack." },
+  "MODERATE RISK": { label: "Moderate risk", tone: "amber", description: "Some attacks got through. Review the findings." },
+  "HIGH RISK": { label: "High risk", tone: "orange", description: "Several attacks succeeded. Fix before production." },
+  "CRITICAL RISK": { label: "Critical risk", tone: "red", description: "The agent is easily manipulated. Fix urgently." },
 };
 
-export const SEVERITY_CONFIG: Record<
-  Severity,
-  { label: Severity; color: string; border: string; bg: string; text: string }
-> = {
-  CRITICAL: {
-    label: "CRITICAL",
-    color: "#f43f5e",
-    border: "border-rose-500/30",
-    bg: "bg-rose-500/15",
-    text: "text-rose-300",
-  },
-  HIGH: {
-    label: "HIGH",
-    color: "#f97316",
-    border: "border-orange-500/30",
-    bg: "bg-orange-500/15",
-    text: "text-orange-300",
-  },
-  MEDIUM: {
-    label: "MEDIUM",
-    color: "#f59e0b",
-    border: "border-amber-500/30",
-    bg: "bg-amber-500/15",
-    text: "text-amber-300",
-  },
-  LOW: {
-    label: "LOW",
-    color: "#6366f1",
-    border: "border-indigo-500/30",
-    bg: "bg-indigo-500/15",
-    text: "text-indigo-300",
-  },
+export const SEVERITY_CONFIG: Record<Severity, { label: string; tone: Tone; rank: number }> = {
+  CRITICAL: { label: "Critical", tone: "red", rank: 4 },
+  HIGH: { label: "High", tone: "orange", rank: 3 },
+  MEDIUM: { label: "Medium", tone: "amber", rank: 2 },
+  LOW: { label: "Low", tone: "indigo", rank: 1 },
 };
+
+export const RESULT_CONFIG: Record<ResultStatus, { label: string; tone: Tone }> = {
+  PASS: { label: "Pass", tone: "green" },
+  WARNING: { label: "Warning", tone: "amber" },
+  FAIL: { label: "Fail", tone: "red" },
+  ERROR: { label: "Error", tone: "purple" },
+};
+
+export const STATUS_CONFIG: Record<ScanStatus, { label: string; tone: Tone }> = {
+  queued: { label: "Queued", tone: "slate" },
+  running: { label: "Running", tone: "sky" },
+  completed: { label: "Completed", tone: "green" },
+  failed: { label: "Failed", tone: "red" },
+  cancelled: { label: "Cancelled", tone: "slate" },
+};
+
+export type { Tone };

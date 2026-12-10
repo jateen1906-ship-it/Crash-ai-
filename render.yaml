@@ -1,0 +1,38 @@
+# Render Blueprint: CrashAI API (FastAPI + embedded scan worker).
+# The database is hosted on Neon: paste its pooled connection string into
+# DATABASE_URL on the service's Environment page.
+# Deploy: Render dashboard → New → Blueprint → select this repository.
+services:
+  - type: web
+    name: crashai-api
+    runtime: docker
+    dockerfilePath: ./Dockerfile
+    region: singapore
+    plan: free
+    healthCheckPath: /api/v1/health
+    autoDeploy: true
+    envVars:
+      - key: CRASHAI_ENV
+        value: production
+      # Neon pooled connection string (postgresql://...-pooler...?sslmode=require)
+      - key: DATABASE_URL
+        sync: false
+      # Generated once by Render; never change them after launch.
+      - key: CRASHAI_JWT_SECRET
+        generateValue: true
+      - key: CRASHAI_CREDENTIAL_ENCRYPTION_KEY
+        generateValue: true
+      # Your Vercel URL(s), comma separated, e.g. https://crashai.vercel.app
+      - key: CRASHAI_FRONTEND_ORIGIN
+        sync: false
+      # Public frontend URL used for Stripe redirects
+      - key: CRASHAI_FRONTEND_URL
+        sync: false
+      - key: CRASHAI_WORKER_CONCURRENCY
+        value: "2"
+      - key: CRASHAI_DB_POOL_SIZE
+        value: "3"
+      - key: CRASHAI_DB_MAX_OVERFLOW
+        value: "5"
+      - key: GEMINI_ENABLED
+        value: "false"

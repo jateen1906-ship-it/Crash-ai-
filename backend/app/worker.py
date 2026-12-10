@@ -1,37 +1,59 @@
-"""Durable background worker for executing queued CrashAI scans with owner-verified progress, completion, and heartbeat tracking."""
+"""Durable background worker for executing queued CrashAI scans.
+
+Features:
+- Owner-verified progress, heartbeat, completion and failure writes.
+- Configurable concurrency (``CRASHAI_WORKER_CONCURRENCY``).
+- Periodic recovery of scans abandoned by crashed workers.
+- User cancellation and a maximum scan duration (``CRASHAI_MAX_SCAN_SECONDS``).
+- Can run standalone (``python -m backend.app.worker``) or embedded inside the API
+  process (``CRASHAI_EMBEDDED_WORKER=true``) for single-service deployments.
+"""
 
 import asyncio
 import logging
 import signal
 import sys
+import time
 import uuid
 from typing import Any
 
 from agents.base import BaseAgent
-from agents.demo_agent import DemoAgent
 from agents.custom_http_agent import CustomHTTPAgent
-from core.enums import ScanMode
-from core.models import EvaluationResult, TargetResponse, TestCase, TestRunResult
-from evaluators.ensemble import EnsembleEvaluator
-from services.orchestrator import TestOrchestrator
+from agents.demo_agent import DemoAgent
+from backend.app.core import settings
 from backend.app.core.crypto import decrypt_secret
 from backend.app.db.database import check_db_connectivity
 from backend.app.db.models import ScanRecord
 from backend.app.db.repository import ScanRepository
 from backend.app.services.gemini.client import GeminiClient
 from backend.app.services.gemini.judge import GeminiJudge
+from core.enums import ScanMode
+from core.models import EvaluationResult, TargetResponse, TestCase, TestRunResult
+from evaluators.ensemble import EnsembleEvaluator
+from services.orchestrator import TestOrchestrator
 
 logger = logging.getLogger("crashai.worker")
 
 # Worker timing configuration
-HEARTBEAT_INTERVAL_SECONDS: float = 15.0
+HEARTBEAT_INTERVAL_SECONDS: float = 10.0
 STALE_SCAN_THRESHOLD_SECONDS: int = 60
+STALE_RECOVERY_INTERVAL_SECONDS: float = 30.0
+IDLE_POLL_MIN_SECONDS: float = 1.0
+IDLE_POLL_MAX_SECONDS: float = 5.0
+
+
+class ScanCancelledError(Exception):
+    """Raised inside the scan thread when the scan was cancelled, deleted, or reclaimed."""
+
+
+class ScanTimeoutError(Exception):
+    """Raised inside the scan thread when the scan exceeds its maximum duration."""
 
 
 def build_target_agent(scan_record: ScanRecord) -> BaseAgent:
     """Instantiate either a built-in DemoAgent or a decrypted CustomHTTPAgent based on scan record."""
     target_type = scan_record.target_type or ("custom" if scan_record.agent_id == "custom" else "demo")
-    
+
     if target_type == "custom" or scan_record.agent_id == "custom":
         raw_config = dict(scan_record.custom_target_config or {})
         # Decrypt sensitive credential fields immediately before outbound execution
@@ -40,16 +62,19 @@ def build_target_agent(scan_record: ScanRecord) -> BaseAgent:
         if raw_config.get("api_key_value"):
             raw_config["api_key_value"] = decrypt_secret(raw_config["api_key_value"])
         return CustomHTTPAgent(config=raw_config)
-    else:
-        cleaned_id = scan_record.agent_id.strip().lower()
-        return DemoAgent(profile=cleaned_id)
+
+    cleaned_id = scan_record.agent_id.strip().lower()
+    return DemoAgent(profile=cleaned_id)
 
 
 async def _heartbeat_loop(scan_id: str, worker_id: str, stop_event: asyncio.Event) -> None:
-    """Independent background heartbeat coroutine verifying worker ownership periodically."""
+    """Independent background heartbeat coroutine verifying worker ownership periodically.
+
+    Sets ``stop_event`` when ownership is lost — which also happens when the user
+    cancels or deletes the scan — so the running scan aborts promptly.
+    """
     while not stop_event.is_set():
         try:
-            # Wait for interval or stop event
             try:
                 await asyncio.wait_for(stop_event.wait(), timeout=HEARTBEAT_INTERVAL_SECONDS)
                 break
@@ -61,8 +86,8 @@ async def _heartbeat_loop(scan_id: str, worker_id: str, stop_event: asyncio.Even
 
             success = await ScanRepository.update_heartbeat(scan_id, worker_id=worker_id)
             if not success:
-                logger.warning(
-                    "Worker %s lost ownership of scan %s during heartbeat update. Stopping heartbeat loop.",
+                logger.info(
+                    "Worker %s no longer owns scan %s (cancelled, deleted or reclaimed). Stopping.",
                     worker_id,
                     scan_id,
                 )
@@ -79,16 +104,39 @@ async def _heartbeat_loop(scan_id: str, worker_id: str, stop_event: asyncio.Even
 class ScanWorker:
     """Autonomous worker that claims and processes queued scans durably with owner verification."""
 
-    def __init__(self, worker_id: str | None = None):
-        self.worker_id = worker_id or str(uuid.uuid4())
+    def __init__(self, worker_id: str | None = None, concurrency: int | None = None):
+        self.worker_id = worker_id or f"worker-{uuid.uuid4().hex[:12]}"
+        self.concurrency = concurrency or settings.worker_concurrency()
         self._running = False
+        self._tasks: set[asyncio.Task] = set()
+        self._wakeup: asyncio.Event | None = None
 
+    # ------------------------------------------------------------------
+    # Signals
+    # ------------------------------------------------------------------
+    def wake(self) -> None:
+        """Ask the polling loop to look for new work immediately (same event loop only)."""
+        if self._wakeup is not None:
+            self._wakeup.set()
+
+    def stop(self) -> None:
+        """Signal the worker to stop gracefully."""
+        self._running = False
+        self.wake()
+
+    @property
+    def active_scans(self) -> int:
+        return len(self._tasks)
+
+    # ------------------------------------------------------------------
+    # Execution
+    # ------------------------------------------------------------------
     async def execute_scan(self, scan_record: ScanRecord) -> None:
         """Execute a claimed scan in a background thread while enforcing strict worker ownership."""
         scan_id = scan_record.scan_id
         target_type = scan_record.target_type or ("custom" if scan_record.agent_id == "custom" else "demo")
         logger.info(
-            "Worker %s starting execution for scan %s (agent: %s, type: %s, mode: %s, attempt: %d/%d)",
+            "Worker %s starting scan %s (agent: %s, type: %s, mode: %s, attempt: %d/%d)",
             self.worker_id,
             scan_id,
             scan_record.agent_id,
@@ -100,33 +148,30 @@ class ScanWorker:
 
         stop_heartbeat = asyncio.Event()
         heartbeat_task = asyncio.create_task(_heartbeat_loop(scan_id, self.worker_id, stop_heartbeat))
+        agent: BaseAgent | None = None
+        started_monotonic = time.monotonic()
+        max_seconds = settings.max_scan_seconds()
 
         try:
             # Construct target agent (DemoAgent or CustomHTTPAgent)
             agent = build_target_agent(scan_record)
 
-            gemini_client = GeminiClient()  # reads API key from GeminiConfig.get_api_key()
+            gemini_client = GeminiClient()
             gemini_judge = GeminiJudge(client=gemini_client) if gemini_client.is_available else None
             if gemini_judge is None:
-                logger.warning(
-                    "Gemini API key not configured or client unavailable — falling back to "
-                    "deterministic + rule-based evaluation only for scan %s. Results for "
-                    "non-demo agents may under-report semantic compliance.",
-                    scan_record.scan_id,
+                logger.info(
+                    "Gemini judge unavailable — using deterministic + rule-based evaluation only for scan %s.",
+                    scan_id,
                 )
             evaluator = EnsembleEvaluator(gemini_judge=gemini_judge)
-            orchestrator = TestOrchestrator(
-                evaluator=evaluator,
-                gemini_generator=None,
-            )
+            orchestrator = TestOrchestrator(evaluator=evaluator, gemini_generator=None)
 
             mode_enum = ScanMode[scan_record.scan_mode.upper()]
             target_categories = scan_record.categories or list(orchestrator.suites.keys())
             all_cases = orchestrator.get_test_cases(categories=target_categories, scan_mode=mode_enum)
             total_tests = len(all_cases)
 
-            # Set initial progress in DB with ownership verification
-            await ScanRepository.update_scan_progress(
+            initial_ok = await ScanRepository.update_scan_progress(
                 scan_id=scan_id,
                 completed=0,
                 total=total_tests,
@@ -134,35 +179,46 @@ class ScanWorker:
                 current_test=all_cases[0].id if all_cases else None,
                 worker_id=self.worker_id,
             )
+            if not initial_ok:
+                raise ScanCancelledError("Scan is no longer owned by this worker.")
 
             completed_count = 0
             loop = asyncio.get_running_loop()
+
+            def checkpoint(_tc: TestCase) -> None:
+                # Runs in the scan thread before each test case.
+                if stop_heartbeat.is_set():
+                    raise ScanCancelledError("Scan was cancelled or reclaimed.")
+                if time.monotonic() - started_monotonic > max_seconds:
+                    raise ScanTimeoutError(
+                        f"Scan exceeded the maximum allowed duration of {max_seconds // 60} minutes. "
+                        "Your target may be responding too slowly; try a smaller scan."
+                    )
 
             def sync_progress_callback(tc: TestCase, resp: TargetResponse, eval_res: EvaluationResult) -> None:
                 nonlocal completed_count
                 completed_count += 1
                 percent = round((completed_count / total_tests) * 100.0, 2) if total_tests > 0 else 100.0
+                done = completed_count
 
                 async def _update_prog() -> None:
                     if stop_heartbeat.is_set():
                         return
                     success = await ScanRepository.update_scan_progress(
                         scan_id=scan_id,
-                        completed=completed_count,
+                        completed=done,
                         total=total_tests,
                         percent=percent,
                         current_test=tc.id,
                         worker_id=self.worker_id,
                     )
-                    if not success and not stop_heartbeat.is_set():
-                        scan = await ScanRepository.get_scan(scan_id)
-                        if scan and scan.status == "running" and scan.claimed_by != self.worker_id:
-                            logger.warning(
-                                "Worker %s lost ownership of scan %s during progress callback. Stopping heartbeat.",
-                                self.worker_id,
-                                scan_id,
-                            )
-                            stop_heartbeat.set()
+                    if not success:
+                        logger.info(
+                            "Worker %s lost ownership of scan %s during progress update. Stopping.",
+                            self.worker_id,
+                            scan_id,
+                        )
+                        stop_heartbeat.set()
 
                 # Dispatch async DB progress update back to the main event loop thread-safely
                 asyncio.run_coroutine_threadsafe(_update_prog(), loop)
@@ -175,25 +231,17 @@ class ScanWorker:
                 scan_mode=mode_enum,
                 progress_callback=sync_progress_callback,
                 test_cases=all_cases,
+                before_each=checkpoint,
             )
 
             # Cleanly stop heartbeat loop before finalizing scan record
             stop_heartbeat.set()
-            heartbeat_task.cancel()
-            try:
-                await heartbeat_task
-            except asyncio.CancelledError:
-                pass
+            await self._await_cancelled(heartbeat_task)
 
-            # Save full completed result in DB strictly verifying worker ownership
-            saved = await ScanRepository.complete_scan(
-                scan_id=scan_id,
-                result=run_result,
-                worker_id=self.worker_id,
-            )
+            saved = await ScanRepository.complete_scan(scan_id=scan_id, result=run_result, worker_id=self.worker_id)
             if saved:
                 logger.info(
-                    "Worker %s successfully completed and persisted scan %s. Score: %.1f, Risk: %s, Findings: %d, Errors: %d",
+                    "Worker %s completed scan %s. Score: %.1f, Risk: %s, Findings: %d, Errors: %d",
                     self.worker_id,
                     scan_id,
                     run_result.overall_score,
@@ -203,11 +251,16 @@ class ScanWorker:
                 )
             else:
                 logger.warning(
-                    "Worker %s completed execution of scan %s, but ownership was lost (scan reclaimed or failed). Result write discarded.",
+                    "Worker %s finished scan %s but no longer owns it (cancelled/reclaimed). Result discarded.",
                     self.worker_id,
                     scan_id,
                 )
 
+        except ScanCancelledError:
+            logger.info("Worker %s stopped scan %s (cancelled, deleted or reclaimed).", self.worker_id, scan_id)
+        except ScanTimeoutError as exc:
+            logger.warning("Worker %s timed out scan %s: %s", self.worker_id, scan_id, exc)
+            await ScanRepository.fail_scan(scan_id=scan_id, error_message=str(exc), worker_id=self.worker_id)
         except Exception as exc:
             logger.exception("Worker %s encountered error on scan %s: %s", self.worker_id, scan_id, exc)
             failed = await ScanRepository.fail_scan(
@@ -217,48 +270,99 @@ class ScanWorker:
             )
             if not failed:
                 logger.warning(
-                    "Worker %s attempted to record failure for scan %s, but ownership was lost. Failure write discarded.",
+                    "Worker %s could not record failure for scan %s (ownership lost). Failure write discarded.",
                     self.worker_id,
                     scan_id,
                 )
         finally:
-            # Cleanly stop and await the independent heartbeat task
             stop_heartbeat.set()
-            heartbeat_task.cancel()
+            await self._await_cancelled(heartbeat_task)
+            close = getattr(agent, "close", None)
+            if callable(close):
+                try:
+                    close()
+                except Exception:
+                    pass
             try:
-                await heartbeat_task
-            except asyncio.CancelledError:
-                pass
+                await ScanRepository.scrub_secrets(scan_id)
+            except Exception as exc:
+                logger.warning("Failed to scrub credentials for scan %s: %s", scan_id, exc)
 
-    async def run_loop(self, poll_interval: float = 0.5) -> None:
-        """Continuously poll and execute queued scans with heartbeat tracking."""
+    @staticmethod
+    async def _await_cancelled(task: asyncio.Task) -> None:
+        if task.done():
+            return
+        task.cancel()
+        try:
+            await task
+        except asyncio.CancelledError:
+            pass
+
+    # ------------------------------------------------------------------
+    # Polling loop
+    # ------------------------------------------------------------------
+    async def _recover_stale(self) -> None:
+        try:
+            recovered = await ScanRepository.recover_stale_scans(stale_threshold_seconds=STALE_SCAN_THRESHOLD_SECONDS)
+            if recovered:
+                logger.warning("Worker %s recovered %d stale scans: %s", self.worker_id, len(recovered), recovered)
+        except Exception as exc:
+            logger.warning("Stale scan recovery failed: %s", exc)
+
+    def _spawn(self, record: ScanRecord) -> None:
+        task = asyncio.create_task(self.execute_scan(record), name=f"scan-{record.scan_id}")
+        self._tasks.add(task)
+        task.add_done_callback(self._tasks.discard)
+
+    async def run_loop(self, poll_interval: float | None = None) -> None:
+        """Continuously claim and execute queued scans with bounded concurrency."""
         self._running = True
+        self._wakeup = asyncio.Event()
+
         connected = await check_db_connectivity()
         if not connected:
             raise RuntimeError("Worker cannot connect to database on startup.")
 
-        # Recover any stale jobs abandoned on startup
-        recovered = await ScanRepository.recover_stale_scans(stale_threshold_seconds=STALE_SCAN_THRESHOLD_SECONDS)
-        if recovered:
-            logger.warning("Worker %s recovered %d stale scans on startup: %s", self.worker_id, len(recovered), recovered)
+        await self._recover_stale()
+        last_recovery = time.monotonic()
 
-        logger.info("Worker %s polling for queued scans...", self.worker_id)
-        while self._running:
-            try:
-                claimed = await ScanRepository.claim_next_queued_scan(worker_id=self.worker_id)
-                if claimed:
-                    await self.execute_scan(claimed)
-                else:
-                    await asyncio.sleep(poll_interval)
-            except asyncio.CancelledError:
-                break
-            except Exception as exc:
-                logger.error("Worker loop exception: %s", exc)
-                await asyncio.sleep(poll_interval)
+        idle_delay = poll_interval or IDLE_POLL_MIN_SECONDS
+        logger.info("Worker %s polling for queued scans (concurrency=%d)...", self.worker_id, self.concurrency)
 
-    def stop(self) -> None:
-        """Signal the worker to stop gracefully."""
-        self._running = False
+        try:
+            while self._running:
+                try:
+                    if time.monotonic() - last_recovery >= STALE_RECOVERY_INTERVAL_SECONDS:
+                        await self._recover_stale()
+                        last_recovery = time.monotonic()
+
+                    if len(self._tasks) < self.concurrency:
+                        claimed = await ScanRepository.claim_next_queued_scan(worker_id=self.worker_id)
+                        if claimed:
+                            self._spawn(claimed)
+                            idle_delay = poll_interval or IDLE_POLL_MIN_SECONDS
+                            continue
+
+                    # Idle (or at capacity): wait for a wake-up signal or the poll interval.
+                    self._wakeup.clear()
+                    try:
+                        await asyncio.wait_for(self._wakeup.wait(), timeout=idle_delay)
+                        idle_delay = poll_interval or IDLE_POLL_MIN_SECONDS
+                    except asyncio.TimeoutError:
+                        if poll_interval is None:
+                            idle_delay = min(idle_delay * 1.5, IDLE_POLL_MAX_SECONDS)
+                except asyncio.CancelledError:
+                    raise
+                except Exception as exc:
+                    logger.error("Worker loop exception: %s", exc)
+                    await asyncio.sleep(IDLE_POLL_MAX_SECONDS)
+        finally:
+            self._running = False
+            if self._tasks:
+                logger.info("Worker %s waiting for %d running scan(s) to stop...", self.worker_id, len(self._tasks))
+                for task in list(self._tasks):
+                    task.cancel()
+                await asyncio.gather(*self._tasks, return_exceptions=True)
 
 
 async def main() -> None:
@@ -268,6 +372,7 @@ async def main() -> None:
         format="%(asctime)s [%(levelname)s] %(name)s: %(message)s",
         handlers=[logging.StreamHandler(sys.stdout)],
     )
+    settings.validate_production_config()
 
     worker = ScanWorker()
 

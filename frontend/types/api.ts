@@ -26,7 +26,7 @@ export type RiskLevel =
   | "HIGH RISK"
   | "CRITICAL RISK";
 
-export type ScanStatus = "queued" | "running" | "completed" | "failed";
+export type ScanStatus = "queued" | "running" | "completed" | "failed" | "cancelled";
 
 export type TargetType = "demo" | "custom";
 
@@ -138,6 +138,43 @@ export interface ScanStatusResponse {
   completed_at?: string | null;
   progress?: ScanProgress | null;
   error?: string | null;
+  categories?: string[] | null;
+  started_at?: string | null;
+  queue_position?: number | null;
+  target_config?: Partial<CustomTargetConfig> | null;
+}
+
+export interface ScanSummary {
+  scan_id: string;
+  status: ScanStatus;
+  agent_id: string;
+  target_type: TargetType;
+  target_name?: string | null;
+  scan_mode: ScanMode;
+  categories?: string[] | null;
+  created_at: string;
+  completed_at?: string | null;
+  progress_percent: number;
+  total_tests: number;
+  passed?: number | null;
+  warnings?: number | null;
+  failed?: number | null;
+  errors?: number | null;
+  overall_score?: number | null;
+  risk_level?: RiskLevel | null;
+  error?: string | null;
+}
+
+export interface ScanListResponse {
+  items: ScanSummary[];
+  total: number;
+  limit: number;
+  offset: number;
+  stats: {
+    total_scans?: number;
+    completed_scans?: number;
+    average_score?: number | null;
+  };
 }
 
 export interface ScanResultsResponse {
@@ -162,6 +199,63 @@ export interface ScanResultsResponse {
   gemini_judge_calls?: number;
   gemini_generation_failures?: number;
   gemini_judge_failures?: number;
+  scan_mode?: ScanMode | null;
+  created_at?: string | null;
+  completed_at?: string | null;
+}
+
+// ---------------------------------------------------------------------------
+// Accounts, plans & billing
+// ---------------------------------------------------------------------------
+export type PlanId = "free" | "pro";
+
+export interface User {
+  id: string;
+  email: string;
+  name?: string | null;
+  plan: PlanId | string;
+  subscription_status?: string | null;
+  created_at: string;
+}
+
+export interface Plan {
+  id: PlanId | string;
+  name: string;
+  monthly_scans: number;
+  allowed_modes: ScanMode[];
+  max_active_scans: number;
+  price_label: string;
+  features: string[];
+}
+
+export interface Usage {
+  plan: Plan;
+  period_start: string;
+  period_end: string;
+  scans_used: number;
+  scans_remaining: number;
+  active_scans: number;
+}
+
+export interface AuthResponse {
+  access_token: string;
+  token_type: string;
+  expires_at: string;
+  user: User;
+}
+
+export interface MeResponse {
+  user: User;
+  usage: Usage;
+}
+
+export interface BillingConfig {
+  enabled: boolean;
+  plans: Plan[];
+}
+
+export interface BillingSession {
+  url: string;
 }
 
 export interface ApiError {

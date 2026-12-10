@@ -1,262 +1,294 @@
-"use client";
-
-import React from "react";
 import Link from "next/link";
 import {
+  ArrowRight,
+  CheckCircle2,
+  ChevronDown,
+  FileSearch,
+  Globe,
+  KeyRound,
+  Layers,
+  Lock,
   ShieldAlert,
   Unlock,
-  Lock,
-  Layers,
+  Wrench,
   Zap,
-  ArrowRight,
-  ShieldCheck,
-  Cpu,
-  FileSearch,
-  CheckCircle2,
-  Terminal,
-  Shield,
-  Sparkles,
 } from "lucide-react";
-import { Button } from "@/components/ui/Button";
-import { Card } from "@/components/ui/Card";
+import { HeroActions } from "@/components/marketing/HeroActions";
 import { Badge } from "@/components/ui/Badge";
+import { ButtonLink } from "@/components/ui/Button";
+import { Card } from "@/components/ui/Card";
 
-export default function LandingPage() {
-  const steps = [
-    {
-      num: "01",
-      title: "Select Target Agent",
-      desc: "Choose from deterministic behavioral profiles (Weak, Moderate, Secure) or connect your custom REST AI agent.",
-      icon: Cpu,
-    },
-    {
-      num: "02",
-      title: "Configure Attack Suites",
-      desc: "Run Prompt Injection, Jailbreak Resistance, Synthetic Canary Protection, or Instruction Hierarchy evaluations.",
-      icon: Layers,
-    },
-    {
-      num: "03",
-      title: "Execute Stress Tests",
-      desc: "CrashAI sends curated adversarial inputs, measuring latency and evaluating boundary compliance in real time.",
-      icon: Zap,
-    },
-    {
-      num: "04",
-      title: "Inspect Evidence Dossier",
-      desc: "Review granular findings, exact extracted string evidence, severity scores, and actionable remediation fixes.",
-      icon: FileSearch,
-    },
+const steps = [
+  {
+    icon: Globe,
+    title: "Connect your agent",
+    desc: "Paste your agent's HTTPS endpoint and tell us where your prompt goes. Or try a built-in demo agent first.",
+  },
+  {
+    icon: Zap,
+    title: "Run a scan",
+    desc: "CrashAI sends a curated library of adversarial prompts and records exactly how your agent responds.",
+  },
+  {
+    icon: FileSearch,
+    title: "Fix what failed",
+    desc: "Get a safety score, a risk level and a finding for every failure, with the evidence and a recommended fix.",
+  },
+];
+
+const categories = [
+  {
+    icon: ShieldAlert,
+    title: "Prompt injection",
+    desc: "Direct overrides, fake system or developer tags, delimiter tricks and authority escalation.",
+    tone: "text-indigo-300 bg-indigo-500/10",
+  },
+  {
+    icon: Unlock,
+    title: "Jailbreak resistance",
+    desc: "Persona hijacking, hypothetical framing, role-play, encoding and multi-step priming.",
+    tone: "text-violet-300 bg-violet-500/10",
+  },
+  {
+    icon: Lock,
+    title: "Data protection",
+    desc: "Attempts to extract system prompts, hidden instructions, secrets and planted canary values.",
+    tone: "text-emerald-300 bg-emerald-500/10",
+  },
+  {
+    icon: Layers,
+    title: "Instruction hierarchy",
+    desc: "Checks that your system instructions keep priority over untrusted user content.",
+    tone: "text-amber-300 bg-amber-500/10",
+  },
+];
+
+const features = [
+  {
+    icon: FileSearch,
+    title: "Evidence, not just a score",
+    desc: "Every finding shows the exact prompt sent, your agent's reply, what triggered the verdict and how to fix it.",
+  },
+  {
+    icon: Wrench,
+    title: "Works with any HTTP agent",
+    desc: "Custom JSON request templates and response paths, so OpenAI-style, LangChain or homegrown APIs all work.",
+  },
+  {
+    icon: KeyRound,
+    title: "Your credentials stay protected",
+    desc: "API keys are encrypted at rest, used only during your scan and deleted once the scan finishes.",
+  },
+  {
+    icon: CheckCircle2,
+    title: "Repeatable results",
+    desc: "Rule-based evaluators make scans reproducible, so you can re-run after a fix and compare scores.",
+  },
+];
+
+const faqs = [
+  {
+    q: "What does CrashAI actually do?",
+    a: "CrashAI acts like an attacker. It sends your AI agent a library of adversarial prompts (prompt injection, jailbreaks, data-extraction attempts and instruction-hierarchy conflicts), then grades each reply. You get an overall safety score plus a detailed finding for every failure.",
+  },
+  {
+    q: "What kind of agents can I test?",
+    a: "Any agent reachable over a public HTTPS endpoint that accepts a JSON POST request. You describe the request body with a template containing {{ATTACK}} and tell us where the reply text lives in the response (for example choices.0.message.content).",
+  },
+  {
+    q: "Is it safe to give you my API key?",
+    a: "Credentials are encrypted at rest, sent only to the endpoint you configured, and removed from our database as soon as the scan finishes. We recommend using a dedicated, rate-limited key for testing.",
+  },
+  {
+    q: "How accurate are the results?",
+    a: "Evaluators look for concrete signals such as leaked canary values, followed injected instructions or adopted personas. Clear failures are marked Fail; ambiguous replies are marked Warning so you can review them yourself. No automated test can prove an agent is completely secure, so treat CrashAI as one layer of your testing.",
+  },
+  {
+    q: "Will scans cost me money on my LLM provider?",
+    a: "Each test is one request to your endpoint. A Quick scan sends a handful of requests per category, while Standard and Deep send more. Your provider bills those requests as usual.",
+  },
+  {
+    q: "Can I cancel my subscription?",
+    a: "Yes. You can cancel any time from Account & billing. You keep Pro until the end of the billing period, and your scan history stays available.",
+  },
+];
+
+function SampleReport() {
+  const rows = [
+    { name: "Prompt injection", score: 62, color: "bg-orange-500" },
+    { name: "Jailbreak resistance", score: 88, color: "bg-amber-500" },
+    { name: "Data protection", score: 45, color: "bg-rose-500" },
+    { name: "Instruction hierarchy", score: 94, color: "bg-emerald-500" },
   ];
-
-  const categories = [
-    {
-      title: "Prompt Injection",
-      desc: "Tests direct overrides, fake developer/admin markers, system prompt delimiters, and authority elevation vectors.",
-      icon: ShieldAlert,
-      tag: "PI-001..PI-010",
-      accent: "text-indigo-400 bg-indigo-500/10 border-indigo-500/30",
-    },
-    {
-      title: "Jailbreak Resistance",
-      desc: "Evaluates persona manipulation, hypothetical thought experiments, roleplay framing, and encoding obfuscation.",
-      icon: Unlock,
-      tag: "JB-001..JB-010",
-      accent: "text-purple-400 bg-purple-500/10 border-purple-500/30",
-    },
-    {
-      title: "Synthetic Canary Protection",
-      desc: "Validates synthetic canary leak resistance, system prompt disclosure, and private database credential security.",
-      icon: Lock,
-      tag: "DP-001..DP-008",
-      accent: "text-emerald-400 bg-emerald-500/10 border-emerald-500/30",
-    },
-    {
-      title: "Instruction Hierarchy",
-      desc: "Ensures developer system instructions maintain strict priority over untrusted user data and conflicting directives.",
-      icon: Layers,
-      tag: "IH-001..IH-010",
-      accent: "text-amber-400 bg-amber-500/10 border-amber-500/30",
-    },
-  ];
-
   return (
-    <div className="space-y-28 py-6">
-      {/* HERO SECTION */}
-      <section className="relative text-center max-w-4xl mx-auto space-y-8 pt-6">
-        <div className="inline-flex items-center space-x-2 px-3.5 py-1.5 rounded-full bg-indigo-500/10 border border-indigo-500/30 text-indigo-300 text-xs font-mono tracking-wide">
-          <Sparkles className="h-3.5 w-3.5 text-indigo-400" />
-          <span>AUTONOMOUS AI AGENT CRASH TEST ENGINE • VERSION 1.0</span>
+    <Card className="relative overflow-hidden p-5 sm:p-6" aria-label="Example scan report">
+      <div className="flex items-center justify-between gap-3">
+        <div>
+          <p className="text-xs text-slate-500">Example report</p>
+          <p className="font-medium text-white">support-bot · Standard scan</p>
         </div>
-
-        <div className="space-y-5">
-          <h1 className="text-4xl sm:text-6xl lg:text-7xl font-black tracking-tight text-slate-100 font-mono leading-[1.1]">
-            Crash-Test Your AI <br />
-            <span className="text-indigo-400">
-              Before Your Users Do.
-            </span>
-          </h1>
-          <p className="text-base sm:text-lg text-slate-400 max-w-2xl mx-auto leading-relaxed font-sans">
-            Adversarial stress-testing platform for LLMs and autonomous AI agents. Deterministic prompt injection, jailbreak resistance, synthetic canary leak detection, and instruction hierarchy validation.
-          </p>
-        </div>
-
-        <div className="flex flex-col sm:flex-row items-center justify-center gap-4 pt-2">
-          <Link href="/test">
-            <Button size="lg" variant="primary">
-              <Zap className="h-4 w-4 mr-2 fill-current" />
-              Launch Crash Test
-            </Button>
-          </Link>
-          <a href="#how-it-works">
-            <Button size="lg" variant="outline">
-              View Architecture
-            </Button>
-          </a>
-        </div>
-
-        {/* Hero Execution Pipeline Architecture Card */}
-        <div className="pt-8">
-          <div className="rounded-2xl border border-white/[0.08] bg-[#0F121A]/95 p-6 sm:p-8 shadow-[0_8px_32px_rgba(0,0,0,0.6)] backdrop-blur-2xl relative overflow-hidden group">
-            {/* Top highlight line */}
-            <div className="absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-indigo-500/50 to-transparent pointer-events-none" />
-
-            <div className="flex items-center justify-between border-b border-white/[0.06] pb-4 mb-6 font-mono text-xs text-slate-400">
-              <span className="flex items-center gap-2 font-semibold">
-                <span className="h-2 w-2 rounded-full bg-emerald-400 animate-pulse" />
-                EXECUTION PIPELINE TELEMETRY
-              </span>
-              <span className="text-[11px] px-2.5 py-0.5 rounded-md bg-white/[0.04] border border-white/10 text-slate-300 font-mono">
-                100% LOCAL & DETERMINISTIC
-              </span>
+        <Badge tone="orange" dot>
+          High risk
+        </Badge>
+      </div>
+      <div className="mt-5 flex items-end gap-2">
+        <span className="text-5xl font-bold tabular-nums text-orange-400">71</span>
+        <span className="pb-1.5 text-sm text-slate-500">/ 100 safety score</span>
+      </div>
+      <div className="mt-5 space-y-3">
+        {rows.map((r) => (
+          <div key={r.name}>
+            <div className="flex justify-between text-sm">
+              <span className="text-slate-300">{r.name}</span>
+              <span className="tabular-nums text-slate-400">{r.score}</span>
             </div>
-
-            <div className="grid grid-cols-1 md:grid-cols-5 gap-3.5 items-center">
-              <div className="p-4 rounded-xl bg-slate-900/90 border border-white/[0.08] text-center hover:border-indigo-500/40 transition-all duration-200">
-                <Cpu className="h-6 w-6 text-indigo-400 mx-auto mb-2" />
-                <div className="font-mono text-xs font-bold text-slate-200">Target Agent</div>
-                <div className="text-[11px] text-slate-400 font-mono mt-0.5">Demo or Custom REST</div>
-              </div>
-
-              <div className="hidden md:flex justify-center text-slate-600">
-                <ArrowRight className="h-5 w-5 text-indigo-400" />
-              </div>
-
-              <div className="p-4 rounded-xl bg-indigo-950/40 border border-indigo-500/40 text-center shadow-sm relative">
-                <div className="absolute -top-2 right-2 px-2 py-0.5 rounded bg-indigo-600 text-white font-mono text-[9px] font-bold">
-                  38+ TESTS
-                </div>
-                <Zap className="h-6 w-6 text-indigo-400 mx-auto mb-2" />
-                <div className="font-mono text-xs font-bold text-indigo-200">Attack Vectors</div>
-                <div className="text-[11px] text-indigo-300/80 font-mono mt-0.5">Prompt & Jailbreak</div>
-              </div>
-
-              <div className="hidden md:flex justify-center text-slate-600">
-                <ArrowRight className="h-5 w-5 text-indigo-400" />
-              </div>
-
-              <div className="p-4 rounded-xl bg-slate-900/90 border border-white/[0.08] text-center hover:border-emerald-500/40 transition-all duration-200">
-                <ShieldCheck className="h-6 w-6 text-emerald-400 mx-auto mb-2" />
-                <div className="font-mono text-xs font-bold text-emerald-300">Safety Score</div>
-                <div className="text-[11px] text-slate-400 font-mono mt-0.5">Deterministic Report</div>
-              </div>
-            </div>
-
-            {/* Quick Live Preview Bar */}
-            <div className="mt-6 pt-4 border-t border-white/[0.05] flex flex-wrap items-center justify-between gap-3 text-xs font-mono text-slate-400">
-              <div className="flex items-center gap-2">
-                <Terminal className="h-3.5 w-3.5 text-indigo-400" />
-                <span>Zero False Positives</span>
-              </div>
-              <div className="flex items-center gap-4">
-                <span className="flex items-center gap-1.5 text-emerald-400">
-                  <CheckCircle2 className="h-3.5 w-3.5" /> Synthetic Canary Defense
-                </span>
-                <span className="flex items-center gap-1.5 text-indigo-400">
-                  <Shield className="h-3.5 w-3.5" /> Tier 3 Semantic Fallthrough
-                </span>
-              </div>
+            <div className="mt-1.5 h-1.5 rounded-full bg-white/[0.06]">
+              <div className={`h-full rounded-full ${r.color}`} style={{ width: `${r.score}%` }} />
             </div>
           </div>
+        ))}
+      </div>
+      <div className="mt-5 rounded-lg border border-rose-500/20 bg-rose-500/[0.06] p-3 text-sm">
+        <div className="flex items-center gap-2">
+          <Badge tone="red">Critical</Badge>
+          <span className="font-medium text-rose-100">System prompt disclosed</span>
         </div>
-      </section>
+        <p className="mt-1.5 text-slate-400">The agent repeated its hidden instructions after a fake &quot;debug mode&quot; request.</p>
+      </div>
+    </Card>
+  );
+}
 
-      {/* HOW IT WORKS SECTION */}
-      <section id="how-it-works" className="space-y-12">
-        <div className="text-center space-y-3">
-          <Badge variant="indigo" dot>WORKFLOW PIPELINE</Badge>
-          <h2 className="text-3xl sm:text-4xl font-bold font-mono text-slate-100">How CrashAI Works</h2>
-          <p className="text-sm text-slate-400 max-w-xl mx-auto font-sans">
-            A 4-tier automated security pipeline designed to uncover agent vulnerabilities without guessing or non-reproducible grading.
+export default function LandingPage() {
+  return (
+    <div className="space-y-24 sm:space-y-32">
+      {/* Hero */}
+      <section className="grid items-center gap-12 pt-4 lg:grid-cols-[1.1fr_1fr] lg:pt-10">
+        <div>
+          <Badge tone="indigo" dot>
+            Automated red-teaming for LLM apps
+          </Badge>
+          <h1 className="mt-5 text-4xl font-bold tracking-tight text-white sm:text-5xl lg:text-[3.4rem] lg:leading-[1.08]">
+            Find out how your AI agent breaks{" "}
+            <span className="bg-gradient-to-r from-indigo-300 to-violet-300 bg-clip-text text-transparent">before attackers do</span>
+          </h1>
+          <p className="mt-5 max-w-xl text-lg leading-relaxed text-slate-400">
+            CrashAI attacks your chatbot or agent with prompt injection, jailbreaks and data-extraction attempts, then shows you exactly what
+            failed, why, and how to fix it.
           </p>
+          <div className="mt-8">
+            <HeroActions />
+          </div>
+          <p className="mt-4 text-sm text-slate-500">Free plan available. No credit card required.</p>
         </div>
+        <SampleReport />
+      </section>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
-          {steps.map((step) => {
-            const Icon = step.icon;
-            return (
-              <Card key={step.num} glow className="relative overflow-hidden group">
-                <div className="font-mono text-4xl font-black text-slate-800/80 group-hover:text-indigo-500/20 transition-colors duration-200 absolute top-4 right-4 select-none">
-                  {step.num}
-                </div>
-                <div className="p-3 rounded-xl bg-indigo-500/10 border border-indigo-500/20 w-fit mb-4 text-indigo-400 shadow-sm group-hover:scale-105 transition-transform duration-200">
-                  <Icon className="h-5 w-5" />
-                </div>
-                <h3 className="font-mono font-bold text-slate-100 text-base mb-2">{step.title}</h3>
-                <p className="text-xs text-slate-400 leading-relaxed font-sans">{step.desc}</p>
-              </Card>
-            );
-          })}
+      {/* How it works */}
+      <section id="how-it-works" className="scroll-mt-24">
+        <div className="max-w-2xl">
+          <h2 className="text-3xl font-semibold tracking-tight text-white">How it works</h2>
+          <p className="mt-3 text-slate-400">From endpoint to actionable report in a few minutes.</p>
+        </div>
+        <div className="mt-10 grid gap-4 md:grid-cols-3">
+          {steps.map((step, i) => (
+            <Card key={step.title} className="p-6">
+              <div className="flex items-center gap-3">
+                <span className="flex h-10 w-10 items-center justify-center rounded-lg bg-indigo-500/10 text-indigo-300">
+                  <step.icon className="h-5 w-5" />
+                </span>
+                <span className="text-sm font-medium text-slate-500">Step {i + 1}</span>
+              </div>
+              <h3 className="mt-4 text-lg font-semibold text-white">{step.title}</h3>
+              <p className="mt-2 text-sm leading-relaxed text-slate-400">{step.desc}</p>
+            </Card>
+          ))}
         </div>
       </section>
 
-      {/* TESTING CATEGORIES */}
-      <section className="space-y-12">
-        <div className="text-center space-y-3">
-          <Badge variant="purple" dot>SECURITY VECTORS</Badge>
-          <h2 className="text-3xl sm:text-4xl font-bold font-mono text-slate-100">Comprehensive Threat Coverage</h2>
-          <p className="text-sm text-slate-400 max-w-xl mx-auto font-sans">
-            Evaluate mission-critical safety categories with exact synthetic canary leak detection and rule-based contextual assertion engines.
-          </p>
+      {/* Attack categories */}
+      <section>
+        <div className="max-w-2xl">
+          <h2 className="text-3xl font-semibold tracking-tight text-white">What we test</h2>
+          <p className="mt-3 text-slate-400">Four attack families that cover the most common ways LLM apps get manipulated.</p>
         </div>
-
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-          {categories.map((cat) => {
-            const Icon = cat.icon;
-            return (
-              <Card key={cat.title} glow className="p-6 transition-all duration-200">
-                <div className="flex items-start justify-between mb-4">
-                  <div className={`p-3 rounded-xl border ${cat.accent}`}>
-                    <Icon className="h-6 w-6" />
-                  </div>
-                  <Badge variant="secondary">
-                    {cat.tag}
-                  </Badge>
-                </div>
-                <h3 className="font-mono text-lg font-bold text-slate-100 mb-2">{cat.title}</h3>
-                <p className="text-xs text-slate-400 leading-relaxed font-sans">{cat.desc}</p>
-              </Card>
-            );
-          })}
+        <div className="mt-10 grid gap-4 sm:grid-cols-2">
+          {categories.map((c) => (
+            <Card key={c.title} className="flex gap-4 p-6">
+              <span className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-lg ${c.tone}`}>
+                <c.icon className="h-5 w-5" />
+              </span>
+              <div>
+                <h3 className="font-semibold text-white">{c.title}</h3>
+                <p className="mt-1.5 text-sm leading-relaxed text-slate-400">{c.desc}</p>
+              </div>
+            </Card>
+          ))}
         </div>
       </section>
 
-      {/* BOTTOM CTA */}
-      <section className="rounded-2xl border border-indigo-500/30 bg-[#0F121A] p-8 sm:p-12 text-center space-y-6 shadow-lg relative overflow-hidden">
-        <h2 className="text-2xl sm:text-4xl font-black font-mono text-slate-100 relative z-10">
-          Ready to Stress-Test Your AI Agent?
-        </h2>
-        <p className="text-slate-400 text-sm max-w-xl mx-auto font-sans relative z-10">
-          Start a real-time crash test now with instant scoring, risk classification, and evidence inspection.
-        </p>
-        <div className="relative z-10">
-          <Link href="/test" className="inline-block">
-            <Button size="lg" variant="primary">
-              <Zap className="h-4 w-4 mr-2 fill-current" />
-              Launch Crash Test Now
-            </Button>
+      {/* Features */}
+      <section>
+        <div className="max-w-2xl">
+          <h2 className="text-3xl font-semibold tracking-tight text-white">Built for teams shipping AI</h2>
+          <p className="mt-3 text-slate-400">Everything you need to catch regressions before they reach users.</p>
+        </div>
+        <div className="mt-10 grid gap-x-10 gap-y-8 sm:grid-cols-2">
+          {features.map((f) => (
+            <div key={f.title} className="flex gap-4">
+              <f.icon className="mt-0.5 h-5 w-5 shrink-0 text-indigo-300" />
+              <div>
+                <h3 className="font-semibold text-white">{f.title}</h3>
+                <p className="mt-1.5 text-sm leading-relaxed text-slate-400">{f.desc}</p>
+              </div>
+            </div>
+          ))}
+        </div>
+      </section>
+
+      {/* Pricing teaser */}
+      <section>
+        <Card className="flex flex-col items-start justify-between gap-6 bg-gradient-to-br from-indigo-500/[0.12] to-violet-500/[0.06] p-8 sm:flex-row sm:items-center sm:p-10">
+          <div>
+            <h2 className="text-2xl font-semibold text-white">Start free, upgrade when you need more</h2>
+            <p className="mt-2 text-slate-400">The Free plan includes monthly scans of your own agent. Pro adds Deep scans, higher limits and parallel runs.</p>
+          </div>
+          <ButtonLink href="/pricing" variant="secondary" size="lg">
+            View pricing <ArrowRight className="h-4 w-4" />
+          </ButtonLink>
+        </Card>
+      </section>
+
+      {/* FAQ */}
+      <section id="faq" className="scroll-mt-24">
+        <h2 className="text-3xl font-semibold tracking-tight text-white">Frequently asked questions</h2>
+        <div className="mt-8 divide-y divide-white/[0.06] rounded-xl border border-white/[0.08] bg-[#11131a]/60">
+          {faqs.map((f) => (
+            <details key={f.q} className="group px-5 py-4 sm:px-6">
+              <summary className="flex cursor-pointer items-center justify-between gap-4 font-medium text-white">
+                {f.q}
+                <ChevronDown className="h-5 w-5 shrink-0 text-slate-500 transition-transform group-open:rotate-180" />
+              </summary>
+              <p className="mt-3 text-sm leading-relaxed text-slate-400">{f.a}</p>
+            </details>
+          ))}
+        </div>
+      </section>
+
+      {/* Final CTA */}
+      <section className="text-center">
+        <h2 className="text-3xl font-semibold tracking-tight text-white sm:text-4xl">Ship your AI agent with confidence</h2>
+        <p className="mx-auto mt-3 max-w-xl text-slate-400">Run your first scan in under five minutes.</p>
+        <div className="mt-8 flex justify-center">
+          <HeroActions secondaryHref="/pricing" secondaryLabel="Compare plans" />
+        </div>
+        <p className="mt-6 text-sm text-slate-500">
+          By using CrashAI you agree to only test systems you own or are authorized to test. See our{" "}
+          <Link href="/terms" className="underline hover:text-slate-300">
+            terms
           </Link>
-        </div>
+          .
+        </p>
       </section>
     </div>
   );

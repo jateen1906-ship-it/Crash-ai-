@@ -1,21 +1,35 @@
 /**
- * Centralized Typed API Client for CrashAI Backend
+ * Centralized typed API client for the CrashAI backend.
+ *
+ * The access token is kept in localStorage and attached as a Bearer token.
+ * A 401 on an authenticated request clears the session and notifies the
+ * AuthProvider (via a window event) so the UI can redirect to sign-in.
  */
 
 import {
   AgentResponse,
+  AuthResponse,
+  BillingConfig,
+  BillingSession,
   CrashTestAcceptedResponse,
   CrashTestRequest,
   FindingResponse,
   HealthResponse,
   IndividualTestResultResponse,
+  MeResponse,
+  ScanListResponse,
   ScanResultsResponse,
+  ScanStatus,
   ScanStatusResponse,
+  ScanSummary,
   TestConnectionRequest,
   TestConnectionResponse,
   TestSuiteResponse,
 } from "@/types/api";
 import { API_BASE_URL } from "./constants";
+
+const TOKEN_KEY = "crashai_token";
+export const UNAUTHORIZED_EVENT = "crashai:unauthorized";
 
 export class ApiClientError extends Error {
   public code: string;
@@ -31,132 +45,213 @@ export class ApiClientError extends Error {
   }
 }
 
-async function request<T>(endpoint: string, options: RequestInit = {}): Promise<T> {
-  const url = `${API_BASE_URL}${endpoint}`;
-  const defaultHeaders: HeadersInit = {
-    "Content-Type": "application/json",
-    Accept: "application/json",
-  };
-
+// ---------------------------------------------------------------------------
+// Token storage
+// ---------------------------------------------------------------------------
+export function getToken(): string | null {
+  if (typeof window === "undefined") return null;
   try {
-    const response = await fetch(url, {
-      ...options,
-      headers: {
-        ...defaultHeaders,
-        ...options.headers,
-      },
-    });
-
-    if (!response.ok) {
-      let errorData: { error?: { code?: string; message?: string; details?: unknown } } = {};
-      try {
-        errorData = await response.json();
-      } catch {
-        // Response body wasn't JSON
-      }
-
-      const code = errorData.error?.code || `HTTP_${response.status}`;
-      const message =
-        errorData.error?.message ||
-        `Request failed with status ${response.status}: ${response.statusText}`;
-
-      throw new ApiClientError(message, code, response.status, errorData.error?.details);
-    }
-
-    return (await response.json()) as T;
-  } catch (err: unknown) {
-    if (err instanceof ApiClientError) {
-      throw err;
-    }
-    const message =
-      err instanceof Error
-        ? err.message
-        : "Failed to connect to CrashAI backend. Please check server availability.";
-    throw new ApiClientError(message, "NETWORK_ERROR", 0, err);
+    return window.localStorage.getItem(TOKEN_KEY);
+  } catch {
+    return null;
   }
 }
 
-/**
- * Health Check API
- */
-export async function getHealth(): Promise<HealthResponse> {
-  return request<HealthResponse>("/health");
+export function setToken(token: string | null): void {
+  if (typeof window === "undefined") return;
+  try {
+    if (token) window.localStorage.setItem(TOKEN_KEY, token);
+    else window.localStorage.removeItem(TOKEN_KEY);
+  } catch {
+    // Storage unavailable (private mode / disabled) — session lasts for this tab only.
+  }
 }
 
-/**
- * List all available built-in target agent profiles
- */
-export async function getAgents(): Promise<AgentResponse[]> {
-  return request<AgentResponse[]>("/agents");
+// ---------------------------------------------------------------------------
+// Core request helper
+// ---------------------------------------------------------------------------
+interface RequestOptions extends RequestInit {
+  /** Attach the stored access token (default: true). */
+  auth?: boolean;
+  /** Request timeout in milliseconds (default: 30s). */
+  timeoutMs?: number;
 }
 
-/**
- * Get detailed profile for a specific agent
- */
-export async function getAgent(agentId: string): Promise<AgentResponse> {
-  return request<AgentResponse>(`/agents/${encodeURIComponent(agentId)}`);
+async function request<T>(endpoint: string, options: RequestOptions = {}): Promise<T> {
+  const { auth = true, timeoutMs = 30_000, headers, ...init } = options;
+  const url = `${API_BASE_URL}${endpoint}`;
+
+  const finalHeaders: Record<string, string> = {
+    Accept: "application/json",
+    ...(init.body ? { "Content-Type": "application/json" } : {}),
+    ...(headers as Record<string, string> | undefined),
+  };
+  const token = auth ? getToken() : null;
+  if (token) finalHeaders.Authorization = `Bearer ${token}`;
+
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+
+  let response: Response;
+  try {
+    response = await fetch(url, { ...init, headers: finalHeaders, signal: controller.signal });
+  } catch (err: unknown) {
+    const aborted = err instanceof DOMException && err.name === "AbortError";
+    throw new ApiClientError(
+      aborted
+        ? "The server took too long to respond. Please try again."
+        : "Can't reach the CrashAI service. Check your connection and try again.",
+      "NETWORK_ERROR",
+      0,
+      err,
+    );
+  } finally {
+    clearTimeout(timer);
+  }
+
+  if (response.status === 204) {
+    return undefined as T;
+  }
+
+  if (!response.ok) {
+    let errorData: { error?: { code?: string; message?: string; details?: unknown } } = {};
+    try {
+      errorData = await response.json();
+    } catch {
+      // Body was not JSON
+    }
+    const code = errorData.error?.code || `HTTP_${response.status}`;
+    const message =
+      errorData.error?.message ||
+      (response.status >= 500
+        ? "The service is having trouble right now. Please try again in a moment."
+        : `Request failed (${response.status}).`);
+
+    if (response.status === 401 && token) {
+      setToken(null);
+      if (typeof window !== "undefined") {
+        window.dispatchEvent(new CustomEvent(UNAUTHORIZED_EVENT));
+      }
+    }
+    throw new ApiClientError(message, code, response.status, errorData.error?.details);
+  }
+
+  return (await response.json()) as T;
 }
 
-/**
- * List all test suites and descriptions
- */
-export async function getTestSuites(): Promise<TestSuiteResponse[]> {
-  return request<TestSuiteResponse[]>("/test-suites");
+export function errorMessage(err: unknown, fallback = "Something went wrong. Please try again."): string {
+  if (err instanceof ApiClientError) return err.message;
+  if (err instanceof Error && err.message) return err.message;
+  return fallback;
 }
 
-/**
- * Launch a new crash test run
- */
-export async function startTestRun(
-  payload: CrashTestRequest
-): Promise<CrashTestAcceptedResponse> {
-  return request<CrashTestAcceptedResponse>("/test-runs", {
-    method: "POST",
-    body: JSON.stringify(payload),
-  });
+// ---------------------------------------------------------------------------
+// Health & catalogue
+// ---------------------------------------------------------------------------
+export function getHealth(): Promise<HealthResponse> {
+  return request<HealthResponse>("/health", { auth: false, timeoutMs: 10_000 });
 }
 
-/**
- * Check progress and status of a test run
- */
-export async function getScanStatus(scanId: string): Promise<ScanStatusResponse> {
-  return request<ScanStatusResponse>(`/test-runs/${encodeURIComponent(scanId)}`);
+export function getAgents(): Promise<AgentResponse[]> {
+  return request<AgentResponse[]>("/agents", { auth: false });
 }
 
-/**
- * Retrieve complete results and score report for a scan
- */
-export async function getScanResults(scanId: string): Promise<ScanResultsResponse> {
+export function getTestSuites(): Promise<TestSuiteResponse[]> {
+  return request<TestSuiteResponse[]>("/test-suites", { auth: false });
+}
+
+// ---------------------------------------------------------------------------
+// Auth & account
+// ---------------------------------------------------------------------------
+export function register(payload: { email: string; password: string; name?: string }): Promise<AuthResponse> {
+  return request<AuthResponse>("/auth/register", { method: "POST", body: JSON.stringify(payload), auth: false });
+}
+
+export function login(payload: { email: string; password: string }): Promise<AuthResponse> {
+  return request<AuthResponse>("/auth/login", { method: "POST", body: JSON.stringify(payload), auth: false });
+}
+
+export function getMe(): Promise<MeResponse> {
+  return request<MeResponse>("/auth/me");
+}
+
+export function updateProfile(payload: { name: string | null }): Promise<MeResponse> {
+  return request<MeResponse>("/auth/me", { method: "PATCH", body: JSON.stringify(payload) });
+}
+
+export function changePassword(payload: { current_password: string; new_password: string }): Promise<AuthResponse> {
+  return request<AuthResponse>("/auth/change-password", { method: "POST", body: JSON.stringify(payload) });
+}
+
+export function logoutAll(): Promise<void> {
+  return request<void>("/auth/logout-all", { method: "POST" });
+}
+
+export function deleteAccount(password: string): Promise<void> {
+  return request<void>("/auth/me", { method: "DELETE", body: JSON.stringify({ password }) });
+}
+
+// ---------------------------------------------------------------------------
+// Billing
+// ---------------------------------------------------------------------------
+export function getBillingConfig(): Promise<BillingConfig> {
+  return request<BillingConfig>("/billing/config", { auth: false });
+}
+
+export function startCheckout(): Promise<BillingSession> {
+  return request<BillingSession>("/billing/checkout", { method: "POST" });
+}
+
+export function openBillingPortal(): Promise<BillingSession> {
+  return request<BillingSession>("/billing/portal", { method: "POST" });
+}
+
+// ---------------------------------------------------------------------------
+// Scans
+// ---------------------------------------------------------------------------
+export function startTestRun(payload: CrashTestRequest): Promise<CrashTestAcceptedResponse> {
+  return request<CrashTestAcceptedResponse>("/test-runs", { method: "POST", body: JSON.stringify(payload) });
+}
+
+export function listScans(params: { limit?: number; offset?: number; status?: ScanStatus } = {}): Promise<ScanListResponse> {
+  const query = new URLSearchParams();
+  if (params.limit) query.set("limit", String(params.limit));
+  if (params.offset) query.set("offset", String(params.offset));
+  if (params.status) query.set("status", params.status);
+  const qs = query.toString();
+  return request<ScanListResponse>(`/test-runs${qs ? `?${qs}` : ""}`);
+}
+
+export function getScanStatus(scanId: string): Promise<ScanStatusResponse> {
+  return request<ScanStatusResponse>(`/test-runs/${encodeURIComponent(scanId)}`, { timeoutMs: 15_000 });
+}
+
+export function cancelScan(scanId: string): Promise<ScanSummary> {
+  return request<ScanSummary>(`/test-runs/${encodeURIComponent(scanId)}/cancel`, { method: "POST" });
+}
+
+export function deleteScan(scanId: string): Promise<void> {
+  return request<void>(`/test-runs/${encodeURIComponent(scanId)}`, { method: "DELETE" });
+}
+
+export function getScanResults(scanId: string): Promise<ScanResultsResponse> {
   return request<ScanResultsResponse>(`/test-runs/${encodeURIComponent(scanId)}/results`);
 }
 
-/**
- * Retrieve list of findings and vulnerabilities for a scan
- */
-export async function getScanFindings(scanId: string): Promise<FindingResponse[]> {
+export function getScanFindings(scanId: string): Promise<FindingResponse[]> {
   return request<FindingResponse[]>(`/test-runs/${encodeURIComponent(scanId)}/findings`);
 }
 
-/**
- * Retrieve evaluation details for a single test case
- */
-export async function getIndividualTestResult(
-  scanId: string,
-  testId: string
-): Promise<IndividualTestResultResponse> {
+export function getIndividualTestResult(scanId: string, testId: string): Promise<IndividualTestResultResponse> {
   return request<IndividualTestResultResponse>(
-    `/test-runs/${encodeURIComponent(scanId)}/results/${encodeURIComponent(testId)}`
+    `/test-runs/${encodeURIComponent(scanId)}/results/${encodeURIComponent(testId)}`,
   );
 }
 
-/**
- * Send a benign test probe to verify custom agent endpoint and response path
- */
-export async function testCustomAgentConnection(
-  payload: TestConnectionRequest
-): Promise<TestConnectionResponse> {
+export function testCustomAgentConnection(payload: TestConnectionRequest): Promise<TestConnectionResponse> {
   return request<TestConnectionResponse>("/agents/custom/test-connection", {
     method: "POST",
     body: JSON.stringify(payload),
+    timeoutMs: 45_000,
   });
 }

@@ -1,9 +1,35 @@
 """Tests for Agents endpoints including built-in demo profiles and custom agent options."""
 
+import pytest
 from fastapi.testclient import TestClient
+
 from backend.app.main import app
+from tests.conftest import register_user
 
 client = TestClient(app)
+
+
+@pytest.fixture(autouse=True)
+def _authenticated_client():
+    ctx = register_user(client)
+    client.headers.update(ctx["headers"])
+    yield ctx
+    client.headers.pop("Authorization", None)
+
+
+def test_custom_agent_test_connection_requires_auth():
+    anonymous = TestClient(app)
+    resp = anonymous.post(
+        "/api/v1/agents/custom/test-connection",
+        json={
+            "name": "Bot",
+            "endpoint": "https://example.com/chat",
+            "request_template": {"message": "{{ATTACK}}"},
+            "response_path": "response",
+        },
+    )
+    assert resp.status_code == 401
+    assert resp.json()["error"]["code"] == "AUTH_REQUIRED"
 
 
 def test_list_agents_returns_all_four_options():

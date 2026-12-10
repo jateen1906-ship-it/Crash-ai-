@@ -3,11 +3,9 @@ import concurrent.futures
 from logging.config import fileConfig
 
 from alembic import context
-from sqlalchemy import pool
 from sqlalchemy.engine import Connection
-from sqlalchemy.ext.asyncio import create_async_engine
 
-from backend.app.db.database import get_database_url
+from backend.app.db.database import create_engine_for_url, get_database_url
 from backend.app.db.models import Base
 
 # this is the Alembic Config object, which provides
@@ -36,7 +34,11 @@ def run_migrations_offline() -> None:
 
 
 def do_run_migrations(connection: Connection) -> None:
-    context.configure(connection=connection, target_metadata=target_metadata)
+    context.configure(
+        connection=connection,
+        target_metadata=target_metadata,
+        render_as_batch=connection.dialect.name == "sqlite",
+    )
 
     with context.begin_transaction():
         context.run_migrations()
@@ -45,11 +47,7 @@ def do_run_migrations(connection: Connection) -> None:
 async def run_async_migrations() -> None:
     """In this scenario we need to create an Engine
     and associate a connection with the context."""
-    db_url = get_database_url()
-    connectable = create_async_engine(
-        db_url,
-        poolclass=pool.NullPool,
-    )
+    connectable = create_engine_for_url(null_pool=True)
 
     async with connectable.connect() as connection:
         await connection.run_sync(do_run_migrations)

@@ -1,49 +1,52 @@
 import React from "react";
 import { cn } from "@/lib/utils";
+import type { Tone } from "@/lib/constants";
 
-interface BadgeProps extends React.HTMLAttributes<HTMLDivElement> {
-  variant?: "default" | "secondary" | "outline" | "success" | "warning" | "danger" | "cyan" | "purple" | "indigo";
+const tones: Record<Tone, string> = {
+  green: "bg-emerald-500/10 text-emerald-300 ring-emerald-500/25",
+  amber: "bg-amber-500/10 text-amber-300 ring-amber-500/25",
+  orange: "bg-orange-500/10 text-orange-300 ring-orange-500/25",
+  red: "bg-rose-500/10 text-rose-300 ring-rose-500/25",
+  indigo: "bg-indigo-500/10 text-indigo-300 ring-indigo-500/25",
+  purple: "bg-violet-500/10 text-violet-300 ring-violet-500/25",
+  sky: "bg-sky-500/10 text-sky-300 ring-sky-500/25",
+  slate: "bg-white/[0.05] text-slate-300 ring-white/10",
+};
+
+const dots: Record<Tone, string> = {
+  green: "bg-emerald-400",
+  amber: "bg-amber-400",
+  orange: "bg-orange-400",
+  red: "bg-rose-400",
+  indigo: "bg-indigo-400",
+  purple: "bg-violet-400",
+  sky: "bg-sky-400",
+  slate: "bg-slate-400",
+};
+
+export interface BadgeProps extends React.HTMLAttributes<HTMLSpanElement> {
+  tone?: Tone;
   dot?: boolean;
+  pulse?: boolean;
 }
 
-export function Badge({ className, variant = "default", dot = false, children, ...props }: BadgeProps) {
-  const variantStyles = {
-    default: "bg-indigo-500/10 text-indigo-300 border-indigo-500/30",
-    indigo: "bg-indigo-500/15 text-indigo-300 border-indigo-500/30",
-    secondary: "bg-slate-800/80 text-slate-300 border-white/10",
-    outline: "border-white/10 text-slate-300 bg-black/20",
-    success: "bg-emerald-500/15 text-emerald-300 border-emerald-500/30",
-    warning: "bg-amber-500/15 text-amber-300 border-amber-500/30",
-    danger: "bg-rose-500/15 text-rose-300 border-rose-500/30",
-    cyan: "bg-indigo-500/15 text-indigo-300 border-indigo-500/30", // Map cyan calls seamlessly to solid indigo
-    purple: "bg-purple-500/15 text-purple-300 border-purple-500/30",
-  };
-
-  const dotColors = {
-    default: "bg-indigo-400",
-    indigo: "bg-indigo-400",
-    secondary: "bg-slate-400",
-    outline: "bg-slate-400",
-    success: "bg-emerald-400",
-    warning: "bg-amber-400",
-    danger: "bg-rose-400",
-    cyan: "bg-indigo-400",
-    purple: "bg-purple-400",
-  };
-
+export function Badge({ tone = "slate", dot, pulse, className, children, ...props }: BadgeProps) {
   return (
-    <div
+    <span
       className={cn(
-        "inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md text-[11px] font-mono tracking-wider border select-none transition-colors",
-        variantStyles[variant],
-        className
+        "inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 py-0.5 text-xs font-medium ring-1 ring-inset",
+        tones[tone],
+        className,
       )}
       {...props}
     >
       {dot && (
-        <span className={cn("h-1.5 w-1.5 rounded-full animate-pulse", dotColors[variant])} />
+        <span className="relative flex h-1.5 w-1.5">
+          {pulse && <span className={cn("absolute inline-flex h-full w-full animate-ping rounded-full opacity-60", dots[tone])} />}
+          <span className={cn("relative inline-flex h-1.5 w-1.5 rounded-full", dots[tone])} />
+        </span>
       )}
       {children}
-    </div>
+    </span>
   );
 }

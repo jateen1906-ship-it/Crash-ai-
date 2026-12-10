@@ -1,0 +1,178 @@
+"use client";
+
+import React, { useEffect, useState } from "react";
+import Link from "next/link";
+import { useRouter, useSearchParams } from "next/navigation";
+import { Eye, EyeOff } from "lucide-react";
+import { useAuth } from "@/lib/auth";
+import { errorMessage } from "@/lib/api";
+import { safeNextPath } from "@/lib/utils";
+import { Alert } from "@/components/ui/Alert";
+import { Button } from "@/components/ui/Button";
+import { Card } from "@/components/ui/Card";
+import { Hint, Input, Label } from "@/components/ui/Form";
+import { Logo } from "@/components/layout/Logo";
+
+const MIN_PASSWORD = 8;
+
+export function AuthForm({ mode }: { mode: "login" | "signup" }) {
+  const isSignup = mode === "signup";
+  const { status, login, register } = useAuth();
+  const router = useRouter();
+  const searchParams = useSearchParams();
+  const next = safeNextPath(searchParams.get("next"));
+
+  const [name, setName] = useState("");
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
+  const [acceptTerms, setAcceptTerms] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  // Already signed in → go straight to the destination.
+  useEffect(() => {
+    if (status === "authenticated") router.replace(next);
+  }, [status, next, router]);
+
+  const onSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setError(null);
+    const cleanEmail = email.trim();
+    if (!cleanEmail || !password) {
+      setError("Please enter your email and password.");
+      return;
+    }
+    if (isSignup) {
+      if (password.length < MIN_PASSWORD) {
+        setError(`Password must be at least ${MIN_PASSWORD} characters.`);
+        return;
+      }
+      if (!acceptTerms) {
+        setError("Please accept the terms of service to continue.");
+        return;
+      }
+    }
+    setSubmitting(true);
+    try {
+      if (isSignup) await register(cleanEmail, password, name.trim() || undefined);
+      else await login(cleanEmail, password);
+      router.replace(next);
+    } catch (err) {
+      setError(errorMessage(err));
+      setSubmitting(false);
+    }
+  };
+
+  const otherHref = `${isSignup ? "/login" : "/signup"}${next !== "/dashboard" ? `?next=${encodeURIComponent(next)}` : ""}`;
+
+  return (
+    <div className="mx-auto flex max-w-md flex-col items-center py-6 sm:py-10">
+      <Logo />
+      <h1 className="mt-6 text-center text-2xl font-semibold tracking-tight text-white">
+        {isSignup ? "Create your free account" : "Welcome back"}
+      </h1>
+      <p className="mt-2 text-center text-sm text-slate-400">
+        {isSignup ? "Start testing your AI agent in minutes." : "Sign in to view your scans and reports."}
+      </p>
+
+      <Card className="mt-8 w-full p-6 sm:p-8">
+        <form onSubmit={onSubmit} className="space-y-5" noValidate>
+          {error && <Alert tone="error">{error}</Alert>}
+
+          {isSignup && (
+            <div>
+              <Label htmlFor="name">Name</Label>
+              <Input
+                id="name"
+                autoComplete="name"
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                placeholder="Ada Lovelace"
+                maxLength={100}
+              />
+            </div>
+          )}
+
+          <div>
+            <Label htmlFor="email" required>
+              Email
+            </Label>
+            <Input
+              id="email"
+              type="email"
+              autoComplete="email"
+              inputMode="email"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              placeholder="you@company.com"
+              required
+              autoFocus
+            />
+          </div>
+
+          <div>
+            <Label htmlFor="password" required>
+              Password
+            </Label>
+            <div className="relative">
+              <Input
+                id="password"
+                type={showPassword ? "text" : "password"}
+                autoComplete={isSignup ? "new-password" : "current-password"}
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                className="pr-10"
+                required
+                minLength={isSignup ? MIN_PASSWORD : undefined}
+                maxLength={128}
+              />
+              <button
+                type="button"
+                onClick={() => setShowPassword((v) => !v)}
+                className="absolute inset-y-0 right-0 flex w-10 items-center justify-center text-slate-500 hover:text-slate-300 cursor-pointer"
+                aria-label={showPassword ? "Hide password" : "Show password"}
+              >
+                {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+              </button>
+            </div>
+            {isSignup && <Hint>At least {MIN_PASSWORD} characters.</Hint>}
+          </div>
+
+          {isSignup && (
+            <label className="flex cursor-pointer items-start gap-3 text-sm text-slate-400">
+              <input
+                type="checkbox"
+                checked={acceptTerms}
+                onChange={(e) => setAcceptTerms(e.target.checked)}
+                className="mt-0.5 h-4 w-4 cursor-pointer accent-indigo-500"
+              />
+              <span>
+                I agree to the{" "}
+                <Link href="/terms" className="text-indigo-300 hover:underline" target="_blank">
+                  terms of service
+                </Link>{" "}
+                and{" "}
+                <Link href="/privacy" className="text-indigo-300 hover:underline" target="_blank">
+                  privacy policy
+                </Link>
+                , and will only test systems I&apos;m authorized to test.
+              </span>
+            </label>
+          )}
+
+          <Button type="submit" className="w-full" size="lg" isLoading={submitting}>
+            {isSignup ? "Create account" : "Sign in"}
+          </Button>
+        </form>
+      </Card>
+
+      <p className="mt-6 text-sm text-slate-400">
+        {isSignup ? "Already have an account? " : "New to CrashAI? "}
+        <Link href={otherHref} className="font-medium text-indigo-300 hover:underline">
+          {isSignup ? "Sign in" : "Create a free account"}
+        </Link>
+      </p>
+    </div>
+  );
+}

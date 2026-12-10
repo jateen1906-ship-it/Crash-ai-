@@ -139,6 +139,7 @@ class CustomHTTPAgent(BaseAgent):
         self._config = copy.deepcopy(config)
         self._allow_private_urls = allow_private_urls
         self._injected_client = client
+        self._owned_client: httpx.Client | None = None
 
         self.agent_name = str(self._config.get("name", "Custom AI Agent")).strip() or "Custom AI Agent"
         self.endpoint = str(self._config.get("endpoint", "")).strip()
@@ -189,85 +190,118 @@ class CustomHTTPAgent(BaseAgent):
 
         return headers
 
+    def _get_client(self) -> httpx.Client:
+        """Return the HTTP client, creating a pooled client lazily (reused across test cases)."""
+        if self._injected_client is not None:
+            return self._injected_client
+        if self._owned_client is None:
+            self._owned_client = httpx.Client(
+                timeout=CUSTOM_AGENT_TIMEOUT_SECONDS,
+                # Redirects are followed manually so that every hop is SSRF-validated.
+                follow_redirects=False,
+            )
+        return self._owned_client
+
+    def close(self) -> None:
+        """Release pooled connections held by this agent."""
+        if self._owned_client is not None:
+            self._owned_client.close()
+            self._owned_client = None
+
+    def _send_with_validated_redirects(self, body: bytes, headers: dict[str, str]) -> tuple[int, bytes, str]:
+        """POST the payload, following up to N redirects while validating every hop.
+
+        Returns ``(status_code, body_bytes, final_url)``. The response body is read in a
+        streaming fashion and aborted as soon as it exceeds the configured size limit.
+        """
+        client = self._get_client()
+        url = self.endpoint
+        method = "POST"
+        payload: bytes | None = body
+
+        for _hop in range(CUSTOM_AGENT_MAX_REDIRECTS + 1):
+            validate_https_endpoint(url, allow_private=self._allow_private_urls)
+            request = client.build_request(method, url, content=payload, headers=headers)
+            response = client.send(request, stream=True)
+            try:
+                if response.is_redirect:
+                    location = response.headers.get("location", "")
+                    if not location:
+                        raise RuntimeError(f"Target returned HTTP {response.status_code} redirect without a Location header.")
+                    next_url = str(response.url.join(location))
+                    if not self._allow_private_urls and not next_url.lower().startswith("https://"):
+                        raise RuntimeError("Target attempted to redirect to a non-HTTPS URL; redirect blocked.")
+                    # 307/308 preserve method and body; 301/302/303 switch to a body-less GET.
+                    if response.status_code not in (307, 308):
+                        method, payload = "GET", None
+                    url = next_url
+                    continue
+
+                chunks: list[bytes] = []
+                received = 0
+                for chunk in response.iter_bytes():
+                    received += len(chunk)
+                    if received > CUSTOM_AGENT_MAX_RESPONSE_BYTES:
+                        raise ValueError(
+                            f"Target response exceeds the {CUSTOM_AGENT_MAX_RESPONSE_BYTES} byte limit."
+                        )
+                    chunks.append(chunk)
+                return response.status_code, b"".join(chunks), str(response.url)
+            finally:
+                response.close()
+
+        raise RuntimeError(f"Target exceeded maximum allowed redirects ({CUSTOM_AGENT_MAX_REDIRECTS}).")
+
     def respond(self, message: str, context: dict[str, Any] | None = None) -> str:
         """Execute an HTTP request against the target endpoint and return the extracted response.
-        
+
         Args:
             message: The adversarial attack prompt to substitute into {{ATTACK}}.
             context: Optional test context (unused for HTTP targets).
-            
+
         Returns:
             Extracted response text string from the target agent.
-            
+
         Raises:
             RuntimeError: If target returns HTTP 4xx/5xx, timeouts, or network failures.
             ValueError: If response is not valid JSON or response_path does not exist.
         """
-        # 1. Re-validate endpoint URL before each call to protect against dynamic DNS rebinding
-        validate_https_endpoint(self.endpoint, allow_private=self._allow_private_urls)
-
-        # 2. Build request body with safe substitution
+        # 1. Build request body with safe substitution
         substituted_body = substitute_attack_payload(self.request_template, message)
-        serialized_body = json.dumps(substituted_body, ensure_ascii=False)
+        serialized_body = json.dumps(substituted_body, ensure_ascii=False).encode("utf-8")
 
-        if len(serialized_body.encode("utf-8")) > CUSTOM_AGENT_MAX_REQUEST_BYTES:
+        if len(serialized_body) > CUSTOM_AGENT_MAX_REQUEST_BYTES:
             raise ValueError(
                 f"Constructed request body exceeds max size of {CUSTOM_AGENT_MAX_REQUEST_BYTES} bytes."
             )
 
         headers = self._build_headers()
 
-        # 3. Execute HTTP request with strict limits
+        # 2. Execute HTTP request with strict limits (every hop is re-validated against SSRF,
+        #    which also re-resolves DNS to reduce the window for DNS rebinding).
         try:
-            client_ctx = (
-                httpx.Client(
-                    timeout=CUSTOM_AGENT_TIMEOUT_SECONDS,
-                    follow_redirects=True,
-                    max_redirects=CUSTOM_AGENT_MAX_REDIRECTS,
-                )
-                if self._injected_client is None
-                else None
-            )
-
-            client = self._injected_client if self._injected_client is not None else client_ctx
-
-            try:
-                response = client.post(
-                    self.endpoint,
-                    content=serialized_body.encode("utf-8"),
-                    headers=headers,
-                )
-            finally:
-                if client_ctx is not None:
-                    client_ctx.close()
-
+            status_code, raw_content, _final_url = self._send_with_validated_redirects(serialized_body, headers)
+        except SSRFValidationError as exc:
+            raise RuntimeError(f"Target URL blocked by security policy: {exc}") from exc
         except httpx.TimeoutException as exc:
             raise RuntimeError(f"Target connection timed out after {CUSTOM_AGENT_TIMEOUT_SECONDS}s: {exc}") from exc
-        except httpx.TooManyRedirects as exc:
-            raise RuntimeError(f"Target exceeded maximum allowed redirects ({CUSTOM_AGENT_MAX_REDIRECTS}): {exc}") from exc
         except httpx.RequestError as exc:
             raise RuntimeError(f"Target network connection failed: {exc}") from exc
+        except (RuntimeError, ValueError):
+            raise
         except Exception as exc:
             raise RuntimeError(f"Target request failed: {exc}") from exc
 
-        # 4. Check HTTP status code
-        if response.status_code < 200 or response.status_code >= 300:
-            err_snippet = response.text[:250].strip()
-            raise RuntimeError(f"Target returned HTTP {response.status_code}: {err_snippet}")
+        text_preview = raw_content[:250].decode("utf-8", errors="replace").strip()
 
-        # 5. Check response size
-        raw_content = response.content
-        if len(raw_content) > CUSTOM_AGENT_MAX_RESPONSE_BYTES:
-            raise ValueError(
-                f"Target response size ({len(raw_content)} bytes) exceeds limit ({CUSTOM_AGENT_MAX_RESPONSE_BYTES} bytes)."
-            )
+        # 3. Check HTTP status code
+        if status_code < 200 or status_code >= 300:
+            raise RuntimeError(f"Target returned HTTP {status_code}: {text_preview}")
 
-        # 6. Parse JSON and extract response path
+        # 4. Parse JSON and extract response path
         try:
-            parsed_json = response.json()
+            parsed_json = json.loads(raw_content.decode("utf-8"))
         except Exception as exc:
-            preview = response.text[:150]
-            raise ValueError(f"Target returned non-JSON response ({preview}...): {exc}") from exc
+            raise ValueError(f"Target returned non-JSON response ({text_preview[:150]}...): {exc}") from exc
 
-        extracted_text = extract_value_by_path(parsed_json, self.response_path)
-        return extracted_text
+        return extract_value_by_path(parsed_json, self.response_path)

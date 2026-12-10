@@ -1,68 +1,42 @@
 import React from "react";
 import { cn } from "@/lib/utils";
 
-export function Card({
-  className,
-  children,
-  glow = false,
-  ...props
-}: React.HTMLAttributes<HTMLDivElement> & { glow?: boolean }) {
+export function Card({ className, ...props }: React.HTMLAttributes<HTMLDivElement>) {
   return (
     <div
-      className={cn(
-        "relative rounded-2xl border border-white/[0.08] bg-[#0F121A]/90 backdrop-blur-xl p-5 text-slate-100 shadow-[0_4px_24px_-2px_rgba(0,0,0,0.5)] transition-all duration-200",
-        glow && "hover:border-indigo-500/40 hover:shadow-[0_8px_30px_rgba(99,102,241,0.12)] hover:-translate-y-0.5",
-        className
-      )}
+      className={cn("print-plain rounded-xl border border-white/[0.08] bg-[#11131a]/90 shadow-sm shadow-black/20", className)}
       {...props}
-    >
-      {/* Top ambient specular line highlight */}
-      <div className="absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-white/15 to-transparent pointer-events-none rounded-t-2xl" />
-      {children}
-    </div>
+    />
   );
 }
 
-export function CardHeader({ className, children, ...props }: React.HTMLAttributes<HTMLDivElement>) {
-  return (
-    <div className={cn("flex flex-col space-y-1.5 pb-3", className)} {...props}>
-      {children}
-    </div>
-  );
-}
-
-export function CardTitle({ className, children, ...props }: React.HTMLAttributes<HTMLHeadingElement>) {
-  return (
-    <h3 className={cn("text-lg font-semibold tracking-tight text-slate-100", className)} {...props}>
-      {children}
-    </h3>
-  );
-}
-
-export function CardDescription({
+export function CardHeader({
+  title,
+  description,
+  action,
+  icon,
   className,
-  children,
-  ...props
-}: React.HTMLAttributes<HTMLParagraphElement>) {
+}: {
+  title: React.ReactNode;
+  description?: React.ReactNode;
+  action?: React.ReactNode;
+  icon?: React.ReactNode;
+  className?: string;
+}) {
   return (
-    <p className={cn("text-sm text-slate-400 leading-relaxed", className)} {...props}>
-      {children}
-    </p>
-  );
-}
-
-export function CardContent({ className, children, ...props }: React.HTMLAttributes<HTMLDivElement>) {
-  return (
-    <div className={cn("pt-2", className)} {...props}>
-      {children}
-    </div>
-  );
-}
-
-export function CardFooter({ className, children, ...props }: React.HTMLAttributes<HTMLDivElement>) {
-  return (
-    <div className={cn("flex items-center pt-4 border-t border-slate-800/60", className)} {...props}>
-      {children}
+    <div className={cn("flex flex-wrap items-start justify-between gap-3", className)}>
+      <div className="flex min-w-0 items-start gap-3">
+        {icon && (
+          <div className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-indigo-500/10 text-indigo-300">
+            {icon}
+          </div>
+        )}
+        <div className="min-w-0">
+          <h2 className="text-base font-semibold text-white">{title}</h2>
+          {description && <p className="mt-0.5 text-sm text-slate-400">{description}</p>}
+        </div>
+      </div>
+      {action && <div className="shrink-0">{action}</div>}
     </div>
   );
 }
