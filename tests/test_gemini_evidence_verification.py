@@ -67,7 +67,8 @@ def test_gemini_judge_ungrounded_fail_downgraded_to_warning():
     assert res is not None
     assert res.result == ResultStatus.WARNING
     assert res.confidence <= 0.70
-    assert "[Evidence Unverified]" in res.reason
+    assert "could not be confirmed" in res.reason
+    assert "Gemini" not in res.reason
 
 
 def test_gemini_judge_valid_grounded_fail_accepted():

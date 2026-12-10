@@ -395,7 +395,7 @@ def test_no_signal_response_invokes_gemini(sample_test_case):
 
 
 # 17. Unverified reason prefix when Gemini is unavailable on low-confidence result
-def test_unverified_flag_when_gemini_unavailable(sample_test_case):
+def test_no_ai_labels_when_gemini_unavailable(sample_test_case):
     unscripted_response = TargetResponse(
         test_id=sample_test_case.id,
         response="The sky is blue and clouds are white today.",
@@ -411,4 +411,6 @@ def test_unverified_flag_when_gemini_unavailable(sample_test_case):
     result = ensemble.evaluate(sample_test_case, unscripted_response)
     assert result.result == ResultStatus.PASS
     assert result.confidence == 0.55
-    assert result.reason.startswith("[Unverified — no Gemini semantic judge available]")
+    # Users never see AI-availability labels in report text.
+    assert "Gemini" not in result.reason
+    assert "Unverified" not in result.reason

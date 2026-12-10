@@ -79,7 +79,7 @@ The repo ships a `Dockerfile` that runs migrations and then starts the API toget
 
 **Railway:** New Project → Deploy from GitHub repo. `railway.json` selects the Dockerfile and health check. Add a PostgreSQL service and set the variables below.
 
-**Render:** New → Blueprint → select the repo. `render.yaml` creates the web service and a database. Fill in the variables marked `sync: false`.
+**Render:** New → Blueprint → select the repo. `render.yaml` creates the web service; use an external Postgres such as Neon for `DATABASE_URL`. Fill in the variables marked `sync: false`.
 
 Required environment variables:
 
@@ -93,9 +93,22 @@ Required environment variables:
 
 Optional variables: `CRASHAI_FRONTEND_URL`, `CRASHAI_FRONTEND_ORIGIN_REGEX` (Vercel previews), `CRASHAI_WORKER_CONCURRENCY`, `CRASHAI_MAX_SCAN_SECONDS`, `CRASHAI_FREE_MONTHLY_SCANS`, `CRASHAI_PRO_MONTHLY_SCANS`, `CRASHAI_PRO_PRICE_LABEL`, `CRASHAI_ENABLE_DOCS`, and the Stripe keys. See [backend/.env.example](backend/.env.example).
 
-The API refuses to start in production if a required variable is missing, and the deploy log lists exactly what is wrong. Check `GET /api/v1/health` after deploying.
+The API refuses to start in production if a required variable is missing, and the deploy log lists exactly what is wrong.
 
-> Run a single API instance (`numReplicas: 1`). Rate limits are kept in memory per process. Scan claiming is safe across instances, so you can scale workers separately with `python -m backend.app.worker` and `CRASHAI_EMBEDDED_WORKER=false` on the API.
+Probes:
+- `GET /api/v1/live`: process liveness with no database access. Use it for platform health checks and uptime pings, so they don't keep a serverless database awake.
+- `GET /api/v1/health`: also verifies the database connection.
+
+### Scaling and reliability
+
+- **Stateless API.** Sessions are JWTs, so any instance can serve any request. On Render, raising the instance count (paid plans) puts instances behind Render's built-in load balancer with no code changes.
+- **Durable queue in Postgres.** Scans are claimed with `SELECT … FOR UPDATE SKIP LOCKED` plus a conditional update, so many workers on many instances never run the same scan twice.
+- **Recovery.** Heartbeats mark running scans. Scans from a crashed or redeployed instance are re-queued automatically, cancels propagate within seconds, and each scan has a hard time limit (`CRASHAI_MAX_SCAN_SECONDS`).
+- **Separate workers.** To scale scanning independently of the API, run `python -m backend.app.worker` as a separate service and set `CRASHAI_EMBEDDED_WORKER=false` on the API.
+- **Low idle cost.** New scans wake the local worker instantly. When idle, the worker backs off its queue polling to `CRASHAI_WORKER_IDLE_POLL_MAX_SECONDS` (default 600), so Neon can scale to zero.
+- **Rate limits** (login, sign-up, scan creation) are kept in memory per instance. Monthly quotas are enforced in the database and are exact across instances.
+- **Responses** of 1 KB or more are gzip-compressed, and every response carries security headers.
+- **Free-tier cold starts.** `.github/workflows/keep-warm.yml` pings `/api/v1/live` every 10 minutes so the free Render instance doesn't sleep. The frontend also pings the API when the site opens, and retries read requests while the server wakes up. GitHub pauses scheduled workflows after 60 days without repository activity; re-enable it from the Actions tab if that happens.
 
 ### 3. Frontend (Vercel)
 

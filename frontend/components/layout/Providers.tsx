@@ -1,7 +1,8 @@
 "use client";
 
-import React, { useSyncExternalStore } from "react";
+import React, { useEffect, useSyncExternalStore } from "react";
 import { WifiOff } from "lucide-react";
+import { warmUpBackend } from "@/lib/api";
 import { AuthProvider } from "@/lib/auth";
 
 function subscribe(callback: () => void) {
@@ -28,6 +29,10 @@ function OfflineBanner() {
 }
 
 export function Providers({ children }: { children: React.ReactNode }) {
+  useEffect(() => {
+    warmUpBackend();
+  }, []);
+
   return (
     <AuthProvider>
       <OfflineBanner />

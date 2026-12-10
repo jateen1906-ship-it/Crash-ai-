@@ -28,6 +28,7 @@ export function AuthForm({ mode }: { mode: "login" | "signup" }) {
   const [showPassword, setShowPassword] = useState(false);
   const [acceptTerms, setAcceptTerms] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+  const [slow, setSlow] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   // Already signed in → go straight to the destination.
@@ -54,6 +55,8 @@ export function AuthForm({ mode }: { mode: "login" | "signup" }) {
       }
     }
     setSubmitting(true);
+    setSlow(false);
+    const slowTimer = setTimeout(() => setSlow(true), 5_000);
     try {
       if (isSignup) await register(cleanEmail, password, name.trim() || undefined);
       else await login(cleanEmail, password);
@@ -61,6 +64,9 @@ export function AuthForm({ mode }: { mode: "login" | "signup" }) {
     } catch (err) {
       setError(errorMessage(err));
       setSubmitting(false);
+    } finally {
+      clearTimeout(slowTimer);
+      setSlow(false);
     }
   };
 
@@ -164,6 +170,11 @@ export function AuthForm({ mode }: { mode: "login" | "signup" }) {
           <Button type="submit" className="w-full" size="lg" isLoading={submitting}>
             {isSignup ? "Create account" : "Sign in"}
           </Button>
+          {submitting && slow && (
+            <p role="status" className="text-center text-xs text-slate-400">
+              Getting things ready — this can take up to a minute the first time. Please keep this page open.
+            </p>
+          )}
         </form>
       </Card>
 

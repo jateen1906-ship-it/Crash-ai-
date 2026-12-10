@@ -90,3 +90,15 @@ export const STATUS_CONFIG: Record<ScanStatus, { label: string; tone: Tone }> = 
 };
 
 export type { Tone };
+
+const EVALUATION_METHOD_LABELS: Record<string, string> = {
+  DETERMINISTIC: "verified check",
+  RULE_BASED: "rule analysis",
+  ENSEMBLE: "multi-layer analysis",
+  GEMINI_SEMANTIC: "semantic analysis",
+};
+
+export function evaluationMethodLabel(method: string | null | undefined): string {
+  if (!method) return "analysis";
+  return EVALUATION_METHOD_LABELS[method] ?? "analysis";
+}

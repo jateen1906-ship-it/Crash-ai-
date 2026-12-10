@@ -11,6 +11,7 @@ Features:
 
 import asyncio
 import logging
+import os
 import signal
 import sys
 import time
@@ -37,9 +38,27 @@ logger = logging.getLogger("crashai.worker")
 # Worker timing configuration
 HEARTBEAT_INTERVAL_SECONDS: float = 10.0
 STALE_SCAN_THRESHOLD_SECONDS: int = 60
-STALE_RECOVERY_INTERVAL_SECONDS: float = 30.0
+STALE_RECOVERY_INTERVAL_SECONDS: float = 60.0
 IDLE_POLL_MIN_SECONDS: float = 1.0
-IDLE_POLL_MAX_SECONDS: float = 5.0
+ERROR_BACKOFF_SECONDS: float = 5.0
+
+
+def _env_float(name: str, default: float) -> float:
+    try:
+        return max(1.0, float(os.environ.get(name, "") or default))
+    except ValueError:
+        return default
+
+
+# When nothing is happening the worker backs off to this poll interval. New scans
+# created on this instance wake the worker immediately, so a long idle interval only
+# affects scans created on *other* instances. A long interval also lets serverless
+# Postgres (e.g. Neon) scale to zero instead of being kept awake by polling.
+IDLE_POLL_MAX_SECONDS: float = _env_float("CRASHAI_WORKER_IDLE_POLL_MAX_SECONDS", 600.0)
+# Stale-scan recovery runs every STALE_RECOVERY_INTERVAL_SECONDS while the worker is
+# busy (or shortly after startup/activity), and every IDLE_RECOVERY_INTERVAL_SECONDS when idle.
+IDLE_RECOVERY_INTERVAL_SECONDS: float = _env_float("CRASHAI_WORKER_IDLE_RECOVERY_SECONDS", 600.0)
+ACTIVITY_WINDOW_SECONDS: float = 600.0
 
 
 class ScanCancelledError(Exception):
@@ -313,6 +332,8 @@ class ScanWorker:
         task = asyncio.create_task(self.execute_scan(record), name=f"scan-{record.scan_id}")
         self._tasks.add(task)
         task.add_done_callback(self._tasks.discard)
+        # A finished scan frees a slot: look for queued work right away.
+        task.add_done_callback(lambda _t: self.wake())
 
     async def run_loop(self, poll_interval: float | None = None) -> None:
         """Continuously claim and execute queued scans with bounded concurrency."""
@@ -325,6 +346,7 @@ class ScanWorker:
 
         await self._recover_stale()
         last_recovery = time.monotonic()
+        last_activity = time.monotonic()
 
         idle_delay = poll_interval or IDLE_POLL_MIN_SECONDS
         logger.info("Worker %s polling for queued scans (concurrency=%d)...", self.worker_id, self.concurrency)
@@ -332,7 +354,10 @@ class ScanWorker:
         try:
             while self._running:
                 try:
-                    if time.monotonic() - last_recovery >= STALE_RECOVERY_INTERVAL_SECONDS:
+                    now = time.monotonic()
+                    busy = bool(self._tasks) or now - last_activity < ACTIVITY_WINDOW_SECONDS
+                    recovery_interval = STALE_RECOVERY_INTERVAL_SECONDS if busy else IDLE_RECOVERY_INTERVAL_SECONDS
+                    if now - last_recovery >= recovery_interval:
                         await self._recover_stale()
                         last_recovery = time.monotonic()
 
@@ -340,6 +365,7 @@ class ScanWorker:
                         claimed = await ScanRepository.claim_next_queued_scan(worker_id=self.worker_id)
                         if claimed:
                             self._spawn(claimed)
+                            last_activity = time.monotonic()
                             idle_delay = poll_interval or IDLE_POLL_MIN_SECONDS
                             continue
 
@@ -347,15 +373,18 @@ class ScanWorker:
                     self._wakeup.clear()
                     try:
                         await asyncio.wait_for(self._wakeup.wait(), timeout=idle_delay)
+                        last_activity = time.monotonic()
                         idle_delay = poll_interval or IDLE_POLL_MIN_SECONDS
                     except asyncio.TimeoutError:
                         if poll_interval is None:
-                            idle_delay = min(idle_delay * 1.5, IDLE_POLL_MAX_SECONDS)
+                            # Stay responsive while busy; back off fully only when idle.
+                            ceiling = 5.0 if (self._tasks or time.monotonic() - last_activity < 60) else IDLE_POLL_MAX_SECONDS
+                            idle_delay = min(idle_delay * 1.5, ceiling)
                 except asyncio.CancelledError:
                     raise
                 except Exception as exc:
                     logger.error("Worker loop exception: %s", exc)
-                    await asyncio.sleep(IDLE_POLL_MAX_SECONDS)
+                    await asyncio.sleep(ERROR_BACKOFF_SECONDS)
         finally:
             self._running = False
             if self._tasks:

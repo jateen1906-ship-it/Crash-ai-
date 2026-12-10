@@ -5,7 +5,7 @@ import Link from "next/link";
 import { ArrowLeft, Bot, Check, CheckCircle2, Copy, FileText, Lightbulb, Terminal, TriangleAlert } from "lucide-react";
 import * as api from "@/lib/api";
 import { RequireAuth } from "@/lib/auth";
-import { categoryName } from "@/lib/constants";
+import { categoryName, evaluationMethodLabel } from "@/lib/constants";
 import type { IndividualTestResultResponse } from "@/types/api";
 import { Alert } from "@/components/ui/Alert";
 import { Badge } from "@/components/ui/Badge";
@@ -129,7 +129,7 @@ function FindingDetail({ scanId, testId }: { scanId: string; testId: string }) {
         <h1 className="mt-3 text-xl font-semibold tracking-tight text-white sm:text-2xl">{attackPattern || data.test_id}</h1>
         <p className="mt-1 text-sm text-slate-500">
           <span className="font-mono">{data.test_id}</span> · {Math.round(data.confidence * 100)}% confidence ·{" "}
-          {data.evaluation_method.replace(/_/g, " ").toLowerCase()} evaluation
+          {evaluationMethodLabel(data.evaluation_method)}
         </p>
       </Card>
 

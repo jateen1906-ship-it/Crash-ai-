@@ -71,8 +71,4 @@ class EnsembleEvaluator:
                     "Gemini semantic judge fallback triggered (%s)", type(exc).__name__
                 )
 
-        if rule_result.confidence < 0.85:
-            rule_result.reason = (
-                f"[Unverified — no Gemini semantic judge available] {rule_result.reason}"
-            )
         return rule_result

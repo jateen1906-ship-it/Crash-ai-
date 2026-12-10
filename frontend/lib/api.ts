@@ -73,12 +73,52 @@ export function setToken(token: string | null): void {
 interface RequestOptions extends RequestInit {
   /** Attach the stored access token (default: true). */
   auth?: boolean;
-  /** Request timeout in milliseconds (default: 30s). */
+  /** Request timeout in milliseconds (default: 60s). */
   timeoutMs?: number;
 }
 
+const RETRYABLE_STATUSES = new Set([502, 503, 504]);
+const RETRY_DELAYS_MS = [1_500, 4_000];
+
+function sleep(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+/**
+ * Safe (GET/HEAD) requests are retried on network errors and gateway errors,
+ * which covers the backend waking up from idle or restarting during a deploy.
+ */
 async function request<T>(endpoint: string, options: RequestOptions = {}): Promise<T> {
-  const { auth = true, timeoutMs = 30_000, headers, ...init } = options;
+  const method = (options.method || "GET").toUpperCase();
+  const retryable = method === "GET" || method === "HEAD";
+  for (let attempt = 0; ; attempt++) {
+    try {
+      return await requestOnce<T>(endpoint, options);
+    } catch (err) {
+      const canRetry =
+        retryable &&
+        attempt < RETRY_DELAYS_MS.length &&
+        err instanceof ApiClientError &&
+        (err.code === "NETWORK_ERROR" || RETRYABLE_STATUSES.has(err.status));
+      if (!canRetry) throw err;
+      await sleep(RETRY_DELAYS_MS[attempt]);
+    }
+  }
+}
+
+/** Fire-and-forget ping so a sleeping backend starts waking up as soon as the site opens. */
+let warmedUp = false;
+export function warmUpBackend(): void {
+  if (warmedUp || typeof window === "undefined") return;
+  warmedUp = true;
+  fetch(`${API_BASE_URL}/live`, { method: "GET", cache: "no-store" }).catch(() => {
+    // Best effort only.
+  });
+}
+
+async function requestOnce<T>(endpoint: string, options: RequestOptions = {}): Promise<T> {
+  // 60s default leaves room for a cold start on the free hosting tier.
+  const { auth = true, timeoutMs = 60_000, headers, ...init } = options;
   const url = `${API_BASE_URL}${endpoint}`;
 
   const finalHeaders: Record<string, string> = {

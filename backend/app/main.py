@@ -8,6 +8,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI, Request, status
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
@@ -83,6 +84,9 @@ app = FastAPI(
     openapi_url="/openapi.json" if settings.docs_enabled() else None,
     lifespan=lifespan,
 )
+
+# Compress larger JSON payloads (scan reports can be tens of KB).
+app.add_middleware(GZipMiddleware, minimum_size=1024)
 
 # CORS: explicit origin list (CRASHAI_FRONTEND_ORIGIN) plus an optional regex for preview deployments.
 app.add_middleware(
@@ -181,7 +185,7 @@ async def generic_exception_handler(request: Request, exc: Exception):
     )
 
 
-@app.get("/", include_in_schema=False)
+@app.api_route("/", methods=["GET", "HEAD"], include_in_schema=False)
 async def root() -> dict[str, str]:
     return {"service": "crashai-api", "version": APP_VERSION, "health": "/api/v1/health"}
 

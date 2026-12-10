@@ -9,7 +9,7 @@ services:
     dockerfilePath: ./Dockerfile
     region: singapore
     plan: free
-    healthCheckPath: /api/v1/health
+    healthCheckPath: /api/v1/live
     autoDeploy: true
     envVars:
       - key: CRASHAI_ENV

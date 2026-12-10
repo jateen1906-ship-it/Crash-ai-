@@ -18,7 +18,7 @@ import {
 } from "lucide-react";
 import * as api from "@/lib/api";
 import { RequireAuth } from "@/lib/auth";
-import { categoryName, RISK_LEVEL_CONFIG, SEVERITY_CONFIG } from "@/lib/constants";
+import { categoryName, evaluationMethodLabel, RISK_LEVEL_CONFIG, SEVERITY_CONFIG } from "@/lib/constants";
 import { cn, downloadJson, formatDate, formatScore, getScoreColor } from "@/lib/utils";
 import type { FindingResponse, ResultStatus, RiskLevel, ScanResultsResponse, Severity } from "@/types/api";
 import { Alert } from "@/components/ui/Alert";
@@ -97,7 +97,7 @@ function FindingCard({ finding, scanId }: { finding: FindingResponse; scanId: st
           </div>
           <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
             <span className="text-xs text-slate-500">
-              {Math.round(finding.confidence * 100)}% confidence · {finding.evaluation_method.replace(/_/g, " ").toLowerCase()}
+              {Math.round(finding.confidence * 100)}% confidence · {evaluationMethodLabel(finding.evaluation_method)}
             </span>
             <ButtonLink href={`/test/${scanId}/findings/${encodeURIComponent(finding.test_id)}`} variant="outline" size="sm">
               <FileSearch className="h-4 w-4" /> Full details

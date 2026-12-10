@@ -1,0 +1,28 @@
+# Keeps the free Render instance from spinning down (cold starts take ~50s).
+# Pings a liveness endpoint that does not touch the database, so the
+# serverless Postgres (Neon) can still scale to zero while idle.
+name: Keep API warm
+
+on:
+  schedule:
+    - cron: "*/10 * * * *"
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Ping API
+        env:
+          API_LIVE_URL: https://crashai-api.onrender.com/api/v1/live
+        run: |
+          for attempt in 1 2 3; do
+            if curl -fsS --max-time 90 "$API_LIVE_URL"; then
+              echo; echo "API is awake"; exit 0
+            fi
+            echo "Attempt $attempt failed, retrying..."; sleep 10
+          done
+          echo "API did not respond"; exit 1
