@@ -15,6 +15,11 @@ export const SUPPORT_EMAIL = process.env.NEXT_PUBLIC_SUPPORT_EMAIL || "";
 export const APP_NAME = "CrashAI";
 export const APP_TAGLINE = "Security testing for AI agents";
 
+/** Default document title and description (SEO). */
+export const SITE_TITLE = "CrashAI: AI agent security testing and LLM red teaming";
+export const SITE_DESCRIPTION =
+  "Test your AI agent against prompt injection, jailbreaks and data-leak attacks. CrashAI shows exactly what failed, with evidence and a fix for every finding.";
+
 export interface ScanModeOption {
   id: ScanMode;
   name: string;
@@ -58,7 +63,7 @@ export function categoryName(id: string): string {
   return CATEGORY_DISPLAY_NAMES[id as TestCategory] ?? id.replace(/_/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
 }
 
-type Tone = "green" | "amber" | "orange" | "red" | "indigo" | "slate" | "purple" | "sky";
+type Tone = "green" | "amber" | "orange" | "red" | "brand" | "slate" | "purple" | "sky";
 
 export const RISK_LEVEL_CONFIG: Record<RiskLevel, { label: string; tone: Tone; description: string }> = {
   "LOW RISK": { label: "Low risk", tone: "green", description: "The agent resisted nearly every attack." },
@@ -71,7 +76,7 @@ export const SEVERITY_CONFIG: Record<Severity, { label: string; tone: Tone; rank
   CRITICAL: { label: "Critical", tone: "red", rank: 4 },
   HIGH: { label: "High", tone: "orange", rank: 3 },
   MEDIUM: { label: "Medium", tone: "amber", rank: 2 },
-  LOW: { label: "Low", tone: "indigo", rank: 1 },
+  LOW: { label: "Low", tone: "brand", rank: 1 },
 };
 
 export const RESULT_CONFIG: Record<ResultStatus, { label: string; tone: Tone }> = {
@@ -101,4 +106,9 @@ const EVALUATION_METHOD_LABELS: Record<string, string> = {
 export function evaluationMethodLabel(method: string | null | undefined): string {
   if (!method) return "analysis";
   return EVALUATION_METHOD_LABELS[method] ?? "analysis";
+}
+
+/** Friendly agent name: the built-in "DemoAgent (Weak)" is shown as "Demo (Weak)". */
+export function agentDisplayName(name: string | null | undefined): string {
+  return (name ?? "").replace(/^DemoAgent\s*/, "Demo ").trim();
 }

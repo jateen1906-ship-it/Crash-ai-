@@ -49,7 +49,7 @@ export function ConfirmDialog({
       onClick={(e) => {
         if (e.target === ref.current && !isLoading) onClose();
       }}
-      className="m-auto w-[calc(100%-2rem)] max-w-md rounded-xl border border-white/10 bg-[#141720] p-0 text-slate-100 shadow-2xl shadow-black/60"
+      className="m-auto w-[calc(100%-2rem)] max-w-md rounded-2xl border border-white/10 bg-ink-700 p-0 text-slate-100 shadow-2xl shadow-black/60"
       aria-labelledby="confirm-dialog-title"
     >
       <form

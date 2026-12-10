@@ -1,48 +1,67 @@
-import React from "react";
 import Link from "next/link";
 import { Logo } from "@/components/layout/Logo";
-import { APP_TAGLINE, SUPPORT_EMAIL } from "@/lib/constants";
+import { SUPPORT_EMAIL } from "@/lib/constants";
+
+const columns: { title: string; links: { href: string; label: string }[] }[] = [
+  {
+    title: "Product",
+    links: [
+      { href: "/#how-it-works", label: "How it works" },
+      { href: "/#coverage", label: "Attack coverage" },
+      { href: "/pricing", label: "Pricing" },
+      { href: "/#faq", label: "FAQ" },
+    ],
+  },
+  {
+    title: "Account",
+    links: [
+      { href: "/signup", label: "Create account" },
+      { href: "/login", label: "Sign in" },
+      { href: "/dashboard", label: "Dashboard" },
+    ],
+  },
+  {
+    title: "Legal",
+    links: [
+      { href: "/privacy", label: "Privacy policy" },
+      { href: "/terms", label: "Terms of service" },
+    ],
+  },
+];
 
 export function Footer() {
   const year = new Date().getFullYear();
   return (
-    <footer className="no-print mt-20 border-t border-white/[0.06]">
-      <div className="mx-auto grid max-w-6xl gap-10 px-4 py-12 sm:px-6 md:grid-cols-[1.5fr_1fr_1fr_1fr]">
-        <div className="space-y-3">
+    <footer className="no-print border-t border-white/[0.06] bg-ink-950/50">
+      <div className="mx-auto grid max-w-6xl grid-cols-1 gap-12 px-4 py-14 sm:px-6 md:grid-cols-[1.6fr_1fr_1fr_1fr]">
+        <div>
           <Logo />
-          <p className="max-w-xs text-sm text-slate-400">
-            {APP_TAGLINE}. Find prompt injection, jailbreak and data-leak weaknesses before your users do.
+          <p className="mt-4 max-w-xs text-sm leading-relaxed text-slate-400">
+            Security testing for AI agents. Find prompt injection, jailbreak and data-leak weaknesses before your users do.
           </p>
+          {SUPPORT_EMAIL && (
+            <a href={`mailto:${SUPPORT_EMAIL}`} className="mt-4 inline-block text-sm text-brand-300 hover:text-brand-200">
+              {SUPPORT_EMAIL}
+            </a>
+          )}
         </div>
-        <div>
-          <h3 className="text-sm font-semibold text-white">Product</h3>
-          <ul className="mt-3 space-y-2 text-sm text-slate-400">
-            <li><Link className="hover:text-white" href="/#how-it-works">How it works</Link></li>
-            <li><Link className="hover:text-white" href="/pricing">Pricing</Link></li>
-            <li><Link className="hover:text-white" href="/#faq">FAQ</Link></li>
-          </ul>
-        </div>
-        <div>
-          <h3 className="text-sm font-semibold text-white">Account</h3>
-          <ul className="mt-3 space-y-2 text-sm text-slate-400">
-            <li><Link className="hover:text-white" href="/signup">Create account</Link></li>
-            <li><Link className="hover:text-white" href="/login">Sign in</Link></li>
-            <li><Link className="hover:text-white" href="/dashboard">Dashboard</Link></li>
-          </ul>
-        </div>
-        <div>
-          <h3 className="text-sm font-semibold text-white">Company</h3>
-          <ul className="mt-3 space-y-2 text-sm text-slate-400">
-            <li><Link className="hover:text-white" href="/privacy">Privacy policy</Link></li>
-            <li><Link className="hover:text-white" href="/terms">Terms of service</Link></li>
-            {SUPPORT_EMAIL && (
-              <li><a className="hover:text-white" href={`mailto:${SUPPORT_EMAIL}`}>Contact support</a></li>
-            )}
-          </ul>
-        </div>
+        {columns.map((col) => (
+          <nav key={col.title} aria-label={col.title}>
+            <h2 className="font-mono text-xs font-medium uppercase tracking-[0.14em] text-slate-500">{col.title}</h2>
+            <ul className="mt-4 space-y-2.5 text-sm">
+              {col.links.map((link) => (
+                <li key={link.href}>
+                  <Link className="text-slate-400 transition-colors hover:text-white" href={link.href}>
+                    {link.label}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </nav>
+        ))}
       </div>
       <div className="border-t border-white/[0.06]">
-        <div className="mx-auto flex max-w-6xl flex-col gap-2 px-4 py-5 text-xs text-slate-500 sm:flex-row sm:items-center sm:justify-between sm:px-6">
+        <div className="mx-auto flex max-w-6xl flex-col gap-2 px-4 py-6 text-xs text-slate-500 sm:flex-row sm:items-center sm:justify-between sm:px-6">
           <p>© {year} CrashAI. All rights reserved.</p>
           <p>Only test AI systems you own or are authorized to test.</p>
         </div>

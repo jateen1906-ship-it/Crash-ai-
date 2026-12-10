@@ -18,7 +18,7 @@ import {
 } from "lucide-react";
 import * as api from "@/lib/api";
 import { RequireAuth } from "@/lib/auth";
-import { categoryName, evaluationMethodLabel, RISK_LEVEL_CONFIG, SEVERITY_CONFIG } from "@/lib/constants";
+import { agentDisplayName, categoryName, evaluationMethodLabel, RISK_LEVEL_CONFIG, SEVERITY_CONFIG } from "@/lib/constants";
 import { cn, downloadJson, formatDate, formatScore, getScoreColor } from "@/lib/utils";
 import type { FindingResponse, ResultStatus, RiskLevel, ScanResultsResponse, Severity } from "@/types/api";
 import { Alert } from "@/components/ui/Alert";
@@ -245,12 +245,12 @@ function Results({ scanId }: { scanId: string }) {
       <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2">
-            <Badge tone={results.target_type === "custom" ? "purple" : "slate"}>
+            <Badge tone={results.target_type === "custom" ? "brand" : "slate"}>
               {results.target_type === "custom" ? "Your agent" : "Demo agent"}
             </Badge>
             {mode && <Badge>{mode} scan</Badge>}
           </div>
-          <h1 className="mt-2 truncate text-2xl font-semibold tracking-tight text-white sm:text-3xl">{results.agent}</h1>
+          <h1 className="mt-2 truncate text-2xl font-semibold tracking-tight text-white sm:text-3xl">{agentDisplayName(results.agent) || results.agent}</h1>
           <p className="mt-1 text-sm text-slate-500">
             {results.completed_at ? `Completed ${formatDate(results.completed_at)}` : formatDate(results.created_at)} ·{" "}
             <span className="font-mono">{scanId.slice(0, 8)}</span>
@@ -274,7 +274,7 @@ function Results({ scanId }: { scanId: string }) {
 
       {/* Overview */}
       <div className="grid gap-4 lg:grid-cols-3">
-        <Card className="flex flex-col items-center p-6 text-center">
+        <Card className="flex flex-col items-center justify-center p-6 text-center">
           <ScoreRing score={results.overall_score} />
           <div className="mt-4">
             <RiskBadge risk={results.risk_level} />
@@ -342,7 +342,7 @@ function Results({ scanId }: { scanId: string }) {
                 onClick={() => setTab(id)}
                 className={cn(
                   "-mb-px border-b-2 px-3 pb-3 text-sm font-medium transition-colors cursor-pointer",
-                  tab === id ? "border-indigo-400 text-white" : "border-transparent text-slate-400 hover:text-slate-200",
+                  tab === id ? "border-brand-400 text-white" : "border-transparent text-slate-400 hover:text-slate-200",
                 )}
               >
                 {label}

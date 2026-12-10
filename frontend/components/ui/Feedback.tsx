@@ -6,7 +6,7 @@ export function Spinner({ className, label }: { className?: string; label?: stri
     <span role="status" className="inline-flex items-center gap-2 text-sm text-slate-400">
       <span
         aria-hidden
-        className={cn("h-4 w-4 animate-spin rounded-full border-2 border-slate-600 border-t-indigo-400", className)}
+        className={cn("h-4 w-4 animate-spin rounded-full border-2 border-white/15 border-t-brand-400", className)}
       />
       {label ? <span>{label}</span> : <span className="sr-only">Loading</span>}
     </span>
@@ -39,7 +39,7 @@ export function ProgressBar({
       className={cn("h-2 w-full overflow-hidden rounded-full bg-white/[0.06]", className)}
     >
       <div
-        className={cn("h-full rounded-full bg-indigo-500 transition-[width] duration-500 ease-out", barClassName)}
+        className={cn("h-full rounded-full bg-gradient-to-r from-brand-600 to-brand-400 transition-[width] duration-500 ease-out", barClassName)}
         style={{ width: `${pct}%` }}
       />
     </div>
@@ -62,12 +62,12 @@ export function EmptyState({
   return (
     <div
       className={cn(
-        "flex flex-col items-center justify-center rounded-xl border border-dashed border-white/10 px-6 py-14 text-center",
+        "flex flex-col items-center justify-center rounded-2xl border border-dashed border-white/10 bg-white/[0.015] px-6 py-14 text-center",
         className,
       )}
     >
       {icon && (
-        <div className="mb-4 flex h-12 w-12 items-center justify-center rounded-full bg-indigo-500/10 text-indigo-300">
+        <div className="mb-4 flex h-12 w-12 items-center justify-center rounded-xl bg-brand-500/10 text-brand-300 ring-1 ring-inset ring-brand-400/20">
           {icon}
         </div>
       )}
@@ -95,8 +95,8 @@ export function PageHeader({
     <div className={cn("flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between", className)}>
       <div className="min-w-0">
         {eyebrow && <div className="mb-2">{eyebrow}</div>}
-        <h1 className="text-2xl font-semibold tracking-tight text-white sm:text-3xl">{title}</h1>
-        {description && <p className="mt-1.5 max-w-2xl text-sm text-slate-400 sm:text-base">{description}</p>}
+        <h1 className="text-2xl font-semibold tracking-[-0.025em] text-white sm:text-[2rem] sm:leading-tight">{title}</h1>
+        {description && <p className="mt-1.5 max-w-2xl text-pretty text-sm text-slate-400 sm:text-base">{description}</p>}
       </div>
       {actions && <div className="no-print flex flex-wrap items-center gap-2">{actions}</div>}
     </div>

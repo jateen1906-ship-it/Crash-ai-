@@ -3,6 +3,7 @@ import { LegalPage } from "@/components/marketing/LegalPage";
 import { SUPPORT_EMAIL } from "@/lib/constants";
 
 export const metadata: Metadata = {
+  alternates: { canonical: "/privacy" },
   title: "Privacy policy",
   description: "How CrashAI collects, uses and protects your data.",
 };

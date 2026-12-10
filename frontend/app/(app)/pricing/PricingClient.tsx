@@ -103,7 +103,7 @@ export function PricingClient() {
           {SUPPORT_EMAIL && (
             <p className="text-center text-xs text-slate-500">
               Need more now?{" "}
-              <a className="text-indigo-300 hover:underline" href={`mailto:${SUPPORT_EMAIL}?subject=CrashAI%20Pro`}>
+              <a className="text-brand-300 hover:underline" href={`mailto:${SUPPORT_EMAIL}?subject=CrashAI%20Pro`}>
                 Contact us
               </a>
             </p>
@@ -121,8 +121,8 @@ export function PricingClient() {
   return (
     <div className="space-y-12">
       <div className="mx-auto max-w-2xl text-center">
-        <h1 className="text-4xl font-bold tracking-tight text-white sm:text-5xl">Simple, transparent pricing</h1>
-        <p className="mt-4 text-lg text-slate-400">Start free. Upgrade when you need deeper scans and higher limits. Cancel anytime.</p>
+        <h1 className="text-balance text-4xl font-semibold tracking-[-0.035em] text-white sm:text-5xl">Simple, transparent pricing</h1>
+        <p className="mt-4 text-pretty text-lg text-slate-400">Start free. Upgrade when you need deeper scans and higher limits. Cancel anytime.</p>
       </div>
 
       {checkoutCancelled && (
@@ -146,10 +146,10 @@ export function PricingClient() {
               return (
                 <Card
                   key={plan.id}
-                  className={cn("relative flex flex-col p-7", pro && "border-indigo-400/40 bg-gradient-to-b from-indigo-500/[0.08] to-transparent")}
+                  className={cn("relative flex flex-col p-7", pro && "border-brand-400/40 bg-gradient-to-b from-brand-500/[0.08] to-transparent")}
                 >
                   {pro && (
-                    <Badge tone="indigo" className="absolute -top-3 left-7 bg-[#1a1d2e]">
+                    <Badge tone="brand" className="absolute -top-3 left-7 bg-ink-700">
                       Most popular
                     </Badge>
                   )}
@@ -161,13 +161,13 @@ export function PricingClient() {
                     {pro ? "For teams shipping AI to production." : "For trying CrashAI and small projects."}
                   </p>
                   <div className="mt-6 flex items-baseline gap-1">
-                    <span className="text-4xl font-bold tracking-tight text-white">{price.amount}</span>
+                    <span className="text-4xl font-semibold tracking-[-0.03em] text-white">{price.amount}</span>
                     {price.period && <span className="text-slate-500">{price.period}</span>}
                   </div>
                   <ul className="mt-6 flex-1 space-y-3 text-sm">
                     {plan.features.map((feature) => (
                       <li key={feature} className="flex gap-3 text-slate-300">
-                        <Check className={cn("mt-0.5 h-4 w-4 shrink-0", pro ? "text-indigo-300" : "text-slate-500")} />
+                        <Check className={cn("mt-0.5 h-4 w-4 shrink-0", pro ? "text-brand-300" : "text-slate-500")} />
                         {feature}
                       </li>
                     ))}
@@ -195,7 +195,7 @@ export function PricingClient() {
         <p className="mt-1">
           Need more scans or an invoice?{" "}
           {SUPPORT_EMAIL ? (
-            <a href={`mailto:${SUPPORT_EMAIL}`} className="text-indigo-300 hover:underline">
+            <a href={`mailto:${SUPPORT_EMAIL}`} className="text-brand-300 hover:underline">
               Get in touch
             </a>
           ) : (

@@ -4,6 +4,7 @@ import { AuthForm } from "@/components/auth/AuthForm";
 import { Spinner } from "@/components/ui/Feedback";
 
 export const metadata: Metadata = {
+  alternates: { canonical: "/signup" },
   title: "Create your account",
   description: "Create a free CrashAI account and start security-testing your AI agent.",
 };

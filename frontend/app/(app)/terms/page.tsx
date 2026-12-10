@@ -3,6 +3,7 @@ import { LegalPage } from "@/components/marketing/LegalPage";
 import { SUPPORT_EMAIL } from "@/lib/constants";
 
 export const metadata: Metadata = {
+  alternates: { canonical: "/terms" },
   title: "Terms of service",
   description: "The terms that govern your use of CrashAI.",
 };

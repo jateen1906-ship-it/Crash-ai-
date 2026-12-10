@@ -2,15 +2,16 @@ import React from "react";
 import { cn } from "@/lib/utils";
 
 const fieldBase =
-  "w-full rounded-lg border border-white/10 bg-[#0b0d13] px-3 text-sm text-slate-100 placeholder:text-slate-500 " +
-  "transition-colors focus:border-indigo-400 focus:outline-none focus:ring-2 focus:ring-indigo-400/25 " +
+  "w-full rounded-lg border border-white/10 bg-ink-950/70 px-3 text-sm text-slate-100 placeholder:text-slate-500 " +
+  "shadow-[inset_0_1px_2px_0_rgb(0_0_0/0.35)] transition-[border-color,box-shadow] duration-150 " +
+  "hover:border-white/15 focus:border-brand-400 focus:outline-none focus:ring-4 focus:ring-brand-500/15 " +
   "disabled:cursor-not-allowed disabled:opacity-60 aria-[invalid=true]:border-rose-500/60";
 
 export function Label({ className, children, required, ...props }: React.LabelHTMLAttributes<HTMLLabelElement> & { required?: boolean }) {
   return (
     <label className={cn("mb-1.5 block text-sm font-medium text-slate-200", className)} {...props}>
       {children}
-      {required && <span className="ml-0.5 text-indigo-300" aria-hidden>*</span>}
+      {required && <span className="ml-0.5 text-brand-300" aria-hidden>*</span>}
     </label>
   );
 }

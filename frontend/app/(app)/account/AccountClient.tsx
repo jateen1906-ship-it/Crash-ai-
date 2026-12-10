@@ -87,7 +87,7 @@ function BillingSection() {
         title="Plan & billing"
         description={isPro ? "Manage your subscription, payment method and invoices." : "You're on the Free plan."}
         action={
-          <Badge tone={isPro ? "indigo" : "slate"}>
+          <Badge tone={isPro ? "brand" : "slate"}>
             {usage?.plan.name ?? (isPro ? "Pro" : "Free")}
             {user?.subscription_status && user.subscription_status !== "active" ? ` · ${user.subscription_status.replace(/_/g, " ")}` : ""}
           </Badge>
@@ -99,7 +99,7 @@ function BillingSection() {
         </Alert>
       )}
       <div className="mt-5 grid gap-4 md:grid-cols-[1fr_auto] md:items-end">
-        {usage && <UsageCard usage={usage} className="bg-transparent" />}
+        {usage && <UsageCard usage={usage} className="bg-transparent" showUpgrade={false} />}
         <div className="flex flex-col gap-2">
           {isPro ? (
             <Button onClick={openPortal} isLoading={busy} variant="secondary">

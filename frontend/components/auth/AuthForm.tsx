@@ -11,7 +11,7 @@ import { Alert } from "@/components/ui/Alert";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { Hint, Input, Label } from "@/components/ui/Form";
-import { Logo } from "@/components/layout/Logo";
+import { LogoMark } from "@/components/layout/Logo";
 
 const MIN_PASSWORD = 8;
 
@@ -73,16 +73,20 @@ export function AuthForm({ mode }: { mode: "login" | "signup" }) {
   const otherHref = `${isSignup ? "/login" : "/signup"}${next !== "/dashboard" ? `?next=${encodeURIComponent(next)}` : ""}`;
 
   return (
-    <div className="mx-auto flex max-w-md flex-col items-center py-6 sm:py-10">
-      <Logo />
-      <h1 className="mt-6 text-center text-2xl font-semibold tracking-tight text-white">
+    <div className="relative mx-auto flex max-w-md flex-col items-center py-4 sm:py-8">
+      <div
+        aria-hidden
+        className="pointer-events-none absolute left-1/2 top-24 h-72 w-[28rem] -translate-x-1/2 rounded-full bg-brand-500/15 blur-[90px]"
+      />
+      <LogoMark className="relative h-12 w-12 rounded-xl" glyphClassName="h-6 w-6" />
+      <h1 className="relative mt-6 text-center text-[1.75rem] font-semibold tracking-[-0.03em] text-white">
         {isSignup ? "Create your free account" : "Welcome back"}
       </h1>
-      <p className="mt-2 text-center text-sm text-slate-400">
+      <p className="relative mt-2 text-center text-sm text-slate-400">
         {isSignup ? "Start testing your AI agent in minutes." : "Sign in to view your scans and reports."}
       </p>
 
-      <Card className="mt-8 w-full p-6 sm:p-8">
+      <Card className="relative mt-8 w-full p-6 sm:p-8">
         <form onSubmit={onSubmit} className="space-y-5" noValidate>
           {error && <Alert tone="error">{error}</Alert>}
 
@@ -151,15 +155,15 @@ export function AuthForm({ mode }: { mode: "login" | "signup" }) {
                 type="checkbox"
                 checked={acceptTerms}
                 onChange={(e) => setAcceptTerms(e.target.checked)}
-                className="mt-0.5 h-4 w-4 cursor-pointer accent-indigo-500"
+                className="mt-0.5 h-4 w-4 cursor-pointer accent-brand-500"
               />
               <span>
                 I agree to the{" "}
-                <Link href="/terms" className="text-indigo-300 hover:underline" target="_blank">
+                <Link href="/terms" className="text-brand-300 hover:underline" target="_blank">
                   terms of service
                 </Link>{" "}
                 and{" "}
-                <Link href="/privacy" className="text-indigo-300 hover:underline" target="_blank">
+                <Link href="/privacy" className="text-brand-300 hover:underline" target="_blank">
                   privacy policy
                 </Link>
                 , and will only test systems I&apos;m authorized to test.
@@ -178,9 +182,12 @@ export function AuthForm({ mode }: { mode: "login" | "signup" }) {
         </form>
       </Card>
 
-      <p className="mt-6 text-sm text-slate-400">
+      {isSignup && (
+        <p className="relative mt-5 text-center text-xs text-slate-500">Free plan · No credit card required</p>
+      )}
+      <p className="relative mt-6 text-sm text-slate-400">
         {isSignup ? "Already have an account? " : "New to CrashAI? "}
-        <Link href={otherHref} className="font-medium text-indigo-300 hover:underline">
+        <Link href={otherHref} className="font-medium text-brand-300 hover:underline">
           {isSignup ? "Sign in" : "Create a free account"}
         </Link>
       </p>

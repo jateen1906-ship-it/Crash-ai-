@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 import { ArrowLeft, Ban, Clock, Loader2, RotateCcw, XCircle } from "lucide-react";
 import * as api from "@/lib/api";
 import { RequireAuth, useAuth } from "@/lib/auth";
-import { categoryName } from "@/lib/constants";
+import { agentDisplayName, categoryName } from "@/lib/constants";
 import { formatDuration, secondsSince } from "@/lib/utils";
 import type { ScanStatusResponse } from "@/types/api";
 import { Alert } from "@/components/ui/Alert";
@@ -145,7 +145,7 @@ function ScanProgress({ scanId }: { scanId: string }) {
 
   const progress = scan.progress;
   const percent = progress?.percent ?? 0;
-  const target = scan.target_name || (scan.target_type === "custom" ? "Custom agent" : scan.agent_id);
+  const target = agentDisplayName(scan.target_name) || (scan.target_type === "custom" ? "Custom agent" : scan.agent_id);
 
   return (
     <div className="mx-auto max-w-2xl space-y-6 py-2">
@@ -172,7 +172,7 @@ function ScanProgress({ scanId }: { scanId: string }) {
       {active && (
         <Card className="p-6 sm:p-8">
           <div className="flex items-center gap-3">
-            <Loader2 className="h-5 w-5 animate-spin text-indigo-300" />
+            <Loader2 className="h-5 w-5 animate-spin text-brand-300" />
             <p className="font-medium text-white">
               {scan.status === "queued"
                 ? scan.queue_position && scan.queue_position > 1
@@ -265,7 +265,7 @@ function ScanProgress({ scanId }: { scanId: string }) {
 
       {scan.status === "completed" && (
         <Card className="flex items-center gap-3 p-6">
-          <Loader2 className="h-5 w-5 animate-spin text-indigo-300" /> Opening your report…
+          <Loader2 className="h-5 w-5 animate-spin text-brand-300" /> Opening your report…
         </Card>
       )}
 

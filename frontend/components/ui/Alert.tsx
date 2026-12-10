@@ -5,7 +5,7 @@ import { cn } from "@/lib/utils";
 type AlertTone = "info" | "success" | "warning" | "error";
 
 const styles: Record<AlertTone, { box: string; icon: React.ReactNode }> = {
-  info: { box: "border-sky-500/25 bg-sky-500/[0.07] text-sky-100", icon: <Info className="h-5 w-5 text-sky-300" /> },
+  info: { box: "border-brand-400/25 bg-brand-500/[0.07] text-brand-50", icon: <Info className="h-5 w-5 text-brand-300" /> },
   success: {
     box: "border-emerald-500/25 bg-emerald-500/[0.07] text-emerald-50",
     icon: <CheckCircle2 className="h-5 w-5 text-emerald-300" />,

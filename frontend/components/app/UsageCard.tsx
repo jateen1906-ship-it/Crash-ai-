@@ -7,7 +7,16 @@ import { cn, formatShortDate } from "@/lib/utils";
 import { Card } from "@/components/ui/Card";
 import { ProgressBar } from "@/components/ui/Feedback";
 
-export function UsageCard({ usage, className }: { usage: Usage; className?: string }) {
+export function UsageCard({
+  usage,
+  className,
+  showUpgrade = true,
+}: {
+  usage: Usage;
+  className?: string;
+  /** Hide the inline upgrade link where the page already offers one. */
+  showUpgrade?: boolean;
+}) {
   const limit = usage.plan.monthly_scans;
   const pct = limit > 0 ? (usage.scans_used / limit) * 100 : 100;
   const isFree = usage.plan.id === "free";
@@ -17,12 +26,13 @@ export function UsageCard({ usage, className }: { usage: Usage; className?: stri
 
   return (
     <Card className={cn("p-5", className)}>
-      <div className="flex items-center justify-between gap-3">
-        <p className="text-sm text-slate-400">
-          <span className="font-medium text-white">{usage.plan.name} plan</span> · usage this month
-        </p>
-        {isFree && (
-          <Link href="/pricing" className="inline-flex items-center gap-1 text-sm font-medium text-indigo-300 hover:text-indigo-200">
+      <div className="flex items-start justify-between gap-3">
+        <div>
+          <p className="text-sm font-medium text-white">{usage.plan.name} plan</p>
+          <p className="text-xs text-slate-500">Usage this month</p>
+        </div>
+        {isFree && showUpgrade && (
+          <Link href="/pricing" className="inline-flex shrink-0 items-center gap-1 text-sm font-medium text-brand-300 hover:text-brand-200">
             <Sparkles className="h-4 w-4" /> Upgrade
           </Link>
         )}
@@ -34,7 +44,7 @@ export function UsageCard({ usage, className }: { usage: Usage; className?: stri
       <ProgressBar
         value={pct}
         className="mt-3"
-        barClassName={pct >= 100 ? "bg-rose-500" : low ? "bg-amber-500" : "bg-indigo-500"}
+        barClassName={pct >= 100 ? "bg-rose-500" : low ? "bg-amber-500" : "bg-brand-500"}
         label="Monthly scan usage"
       />
       <p className="mt-2 text-xs text-slate-500">

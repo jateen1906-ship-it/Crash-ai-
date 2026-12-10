@@ -7,7 +7,7 @@ import { Activity, BarChart3, CheckCircle2, ChevronRight, Plus, RefreshCw, Shiel
 import * as api from "@/lib/api";
 import { RequireAuth, useAuth } from "@/lib/auth";
 import type { ScanListResponse, ScanStatus, ScanSummary } from "@/types/api";
-import { categoryName } from "@/lib/constants";
+import { agentDisplayName, categoryName } from "@/lib/constants";
 import { cn, formatScore, getScoreColor, timeAgo } from "@/lib/utils";
 import { Alert } from "@/components/ui/Alert";
 import { Button, ButtonLink } from "@/components/ui/Button";
@@ -47,7 +47,7 @@ function ScanRow({ scan, onDelete }: { scan: ScanSummary; onDelete: (scan: ScanS
   const href = scanHref(scan);
   const active = ACTIVE.includes(scan.status);
   const score = scan.overall_score;
-  const target = scan.target_name || (scan.target_type === "custom" ? "Custom agent" : scan.agent_id);
+  const target = agentDisplayName(scan.target_name) || (scan.target_type === "custom" ? "Custom agent" : scan.agent_id);
   const cats = scan.categories?.length ? scan.categories.map(categoryName).join(", ") : "All categories";
 
   return (

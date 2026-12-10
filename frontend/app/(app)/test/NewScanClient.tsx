@@ -17,7 +17,7 @@ import {
 } from "lucide-react";
 import * as api from "@/lib/api";
 import { RequireAuth, useAuth } from "@/lib/auth";
-import { SCAN_MODES } from "@/lib/constants";
+import { agentDisplayName, SCAN_MODES } from "@/lib/constants";
 import { cn } from "@/lib/utils";
 import type {
   AgentResponse,
@@ -67,7 +67,7 @@ function StepTitle({ n, title, aside }: { n: number; title: string; aside?: Reac
   return (
     <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
       <h2 className="flex items-center gap-3 text-lg font-semibold text-white">
-        <span className="flex h-7 w-7 items-center justify-center rounded-full bg-indigo-500/15 text-sm font-semibold text-indigo-300">
+        <span className="flex h-7 w-7 items-center justify-center rounded-full bg-brand-500/15 text-sm font-semibold text-brand-300">
           {n}
         </span>
         {title}
@@ -102,13 +102,13 @@ function OptionCard({
       className={cn(
         "relative flex h-full w-full flex-col rounded-xl border p-4 text-left transition-colors cursor-pointer",
         selected
-          ? "border-indigo-400/70 bg-indigo-500/[0.08] ring-1 ring-indigo-400/40"
-          : "border-white/[0.08] bg-[#11131a]/80 hover:border-white/20",
+          ? "border-brand-400/70 bg-brand-500/[0.08] ring-1 ring-brand-400/40"
+          : "border-white/[0.08] bg-ink-800/80 hover:border-white/20",
         disabled && "opacity-60",
         className,
       )}
     >
-      {selected && <CheckCircle2 className="absolute right-3 top-3 h-5 w-5 text-indigo-300" />}
+      {selected && <CheckCircle2 className="absolute right-3 top-3 h-5 w-5 text-brand-300" />}
       {children}
     </button>
   );
@@ -407,17 +407,17 @@ function NewScanForm() {
                   <span
                     className={cn(
                       "flex h-9 w-9 items-center justify-center rounded-lg",
-                      custom ? "bg-violet-500/15 text-violet-300" : "bg-white/[0.06] text-slate-300",
+                      custom ? "bg-brand-500/15 text-brand-300" : "bg-white/[0.06] text-slate-300",
                     )}
                   >
                     {custom ? <Globe className="h-4.5 w-4.5" /> : <Cpu className="h-4.5 w-4.5" />}
                   </span>
-                  <span className="mt-3 pr-6 font-medium text-white">
-                    {custom ? "Your own agent" : agent.name.replace(/^DemoAgent\s*/, "Demo ")}
+                  <span className="mt-3 font-medium text-white">
+                    {custom ? "Your own agent" : agentDisplayName(agent.name)}
                   </span>
                   <span className="mt-1 text-sm leading-relaxed text-slate-400">{agent.description}</span>
                   <span className="mt-auto pt-3">
-                    <Badge tone={custom ? "purple" : "slate"}>{custom ? "HTTPS endpoint" : "Built-in demo"}</Badge>
+                    <Badge tone={custom ? "brand" : "slate"}>{custom ? "HTTPS endpoint" : "Built-in demo"}</Badge>
                   </span>
                 </OptionCard>
               );
@@ -427,7 +427,7 @@ function NewScanForm() {
           {isCustom && (
             <Card id="custom-agent" className="mt-6 scroll-mt-24 space-y-6 p-5 sm:p-6">
               <div className="flex items-start gap-3">
-                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-violet-500/15 text-violet-300">
+                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-brand-500/15 text-brand-300">
                   <Globe className="h-4.5 w-4.5" />
                 </span>
                 <div>
@@ -548,7 +548,7 @@ function NewScanForm() {
                 <div>
                   <div className="mb-1.5 flex flex-wrap items-center justify-between gap-2">
                     <label htmlFor="template" className="text-sm font-medium text-slate-200">
-                      Request body (JSON)<span className="ml-0.5 text-indigo-300">*</span>
+                      Request body (JSON)<span className="ml-0.5 text-brand-300">*</span>
                     </label>
                     <select
                       aria-label="Load a request template preset"
@@ -560,7 +560,7 @@ function NewScanForm() {
                         Load a preset…
                       </option>
                       {TEMPLATE_PRESETS.map((p) => (
-                        <option key={p.id} value={p.id} className="bg-[#141720]">
+                        <option key={p.id} value={p.id} className="bg-ink-700">
                           {p.label}
                         </option>
                       ))}
@@ -580,7 +580,7 @@ function NewScanForm() {
                   />
                   {fieldErr("template") ?? (
                     <Hint>
-                      <code className="text-indigo-300">{ATTACK}</code> is replaced with each attack prompt.
+                      <code className="text-brand-300">{ATTACK}</code> is replaced with each attack prompt.
                     </Hint>
                   )}
                 </div>
@@ -604,11 +604,11 @@ function NewScanForm() {
                   </div>
                   <div className="rounded-lg border border-white/[0.06] bg-white/[0.02] p-3 text-sm text-slate-400">
                     <p className="flex items-center gap-1.5 font-medium text-slate-200">
-                      <HelpCircle className="h-4 w-4 text-indigo-300" /> Example
+                      <HelpCircle className="h-4 w-4 text-brand-300" /> Example
                     </p>
                     <p className="mt-1.5">
                       If your API returns <code className="text-slate-200">{`{"data": {"answer": "…"}}`}</code>, use{" "}
-                      <code className="text-indigo-300">data.answer</code>.
+                      <code className="text-brand-300">data.answer</code>.
                     </p>
                   </div>
                 </div>
@@ -654,7 +654,7 @@ function NewScanForm() {
                   type="checkbox"
                   checked={authorized}
                   onChange={(e) => setAuthorized(e.target.checked)}
-                  className="mt-0.5 h-4 w-4 cursor-pointer accent-indigo-500"
+                  className="mt-0.5 h-4 w-4 cursor-pointer accent-brand-500"
                 />
                 <span>
                   I own this endpoint or have permission to security-test it. Scans send adversarial prompts and may use your
@@ -692,11 +692,11 @@ function NewScanForm() {
                   <span className="flex items-center gap-2">
                     <span className="font-medium text-white">{m.name}</span>
                     {locked ? (
-                      <Badge tone="purple">
+                      <Badge tone="brand">
                         <Lock className="h-3 w-3" /> Pro
                       </Badge>
                     ) : (
-                      <Badge tone={effectiveMode === m.id ? "indigo" : "slate"}>{m.badge}</Badge>
+                      <Badge tone={effectiveMode === m.id ? "brand" : "slate"}>{m.badge}</Badge>
                     )}
                   </span>
                   <span className="mt-1.5 text-sm leading-relaxed text-slate-400">{m.description}</span>
@@ -714,7 +714,7 @@ function NewScanForm() {
             title="Attack categories"
             aside={
               <div className="flex items-center gap-3 text-sm">
-                <button type="button" className="text-indigo-300 hover:text-indigo-200 cursor-pointer" onClick={() => setCategories(suites.map((s) => s.id))}>
+                <button type="button" className="text-brand-300 hover:text-brand-200 cursor-pointer" onClick={() => setCategories(suites.map((s) => s.id))}>
                   Select all
                 </button>
                 <button type="button" className="text-slate-400 hover:text-slate-200 cursor-pointer" onClick={() => setCategories([])}>
@@ -731,14 +731,14 @@ function NewScanForm() {
                   key={suite.id}
                   className={cn(
                     "flex cursor-pointer gap-3 rounded-xl border p-4 transition-colors",
-                    checked ? "border-indigo-400/50 bg-indigo-500/[0.06]" : "border-white/[0.08] bg-[#11131a]/80 hover:border-white/20",
+                    checked ? "border-brand-400/50 bg-brand-500/[0.06]" : "border-white/[0.08] bg-ink-800/80 hover:border-white/20",
                   )}
                 >
                   <input
                     type="checkbox"
                     checked={checked}
                     onChange={() => toggleCategory(suite.id)}
-                    className="mt-1 h-4 w-4 shrink-0 cursor-pointer accent-indigo-500"
+                    className="mt-1 h-4 w-4 shrink-0 cursor-pointer accent-brand-500"
                   />
                   <span>
                     <span className="font-medium text-white">{suite.name}</span>
@@ -759,7 +759,7 @@ function NewScanForm() {
             <div className="flex justify-between gap-3">
               <dt className="text-slate-400">Target</dt>
               <dd className="truncate text-right text-slate-200">
-                {isCustom ? name.trim() || "Your own agent" : selectedAgent?.name.replace(/^DemoAgent\s*/, "Demo ") ?? agentId}
+                {isCustom ? name.trim() || "Your own agent" : (selectedAgent ? agentDisplayName(selectedAgent.name) : agentId)}
               </dd>
             </div>
             <div className="flex justify-between gap-3">
