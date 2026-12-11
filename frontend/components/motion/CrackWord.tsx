@@ -7,7 +7,7 @@ const DURATION = 1150;
 
 /**
  * A word that cracks along a jagged line, slips apart with a colour split, and
- * snaps back together. Runs every few seconds and whenever it is hovered.
+ * snaps back together. Runs once after the intro and again whenever it is hovered.
  * Nothing moves for reduced motion.
  */
 export function CrackWord({ text, className }: { text: string; className?: string }) {
@@ -26,15 +26,9 @@ export function CrackWord({ text, className }: { text: string; className?: strin
 
   useEffect(() => {
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-    // First crack lands just after the headline has risen in, then every few seconds.
+    // Once, just after the headline has risen in. After that only on hover.
     const first = window.setTimeout(crack, 2300);
-    const loop = window.setInterval(() => {
-      if (document.visibilityState === "visible") crack();
-    }, 6800);
-    return () => {
-      window.clearTimeout(first);
-      window.clearInterval(loop);
-    };
+    return () => window.clearTimeout(first);
   }, [crack]);
 
   return (

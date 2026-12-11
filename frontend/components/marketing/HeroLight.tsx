@@ -57,7 +57,6 @@ export function HeroLight({ className, variant = "hero" }: { className?: string;
   return (
     <div ref={ref} aria-hidden className={cn("light-root pointer-events-none absolute inset-0 overflow-hidden", `light-${variant}`, className)}>
       <div className="light-azure" />
-      <div className="light-bloom" />
       <div className="light-ember" />
       <div className="light-rays light-rays-ember" />
       <div className="light-rays light-rays-azure" />

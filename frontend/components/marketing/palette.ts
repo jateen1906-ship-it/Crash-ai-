@@ -1,23 +1,9 @@
 /*
- * The landing page's "dusk" palette: warm attack colours sliding into cool defence
- * colours, like a sky going from sunset to night. Every gradient on the page is a
- * slice of one of these ramps, so the colours always belong together.
+ * The brand accent: one warm ember ramp. Gradients on the site are slices of it,
+ * so accent text reads as a single colour.
  */
-export const DUSK = ["#f6c35b", "#ff8a5c", "#ff5d8f", "#c47bff", "#7b8cff"];
-
 export const TONES = {
-  /** gold into ember */
-  sun: ["#f6c35b", "#ff8a5c"],
-  /** gold through ember and rose into orchid */
-  sunset: ["#f6c35b", "#ff8a5c", "#ff5d8f", "#c47bff"],
-  /** ember through rose into orchid */
-  bloom: ["#ff8a5c", "#ff5d8f", "#c47bff"],
-  /** azure into aqua */
-  tide: ["#6f9bff", "#3fd6c6"],
-  /** orchid into azure */
-  orchid: ["#c47bff", "#7b8cff"],
-  /** the whole sky */
-  dusk: DUSK,
+  brand: ["#ffb592", "#ff7f55"],
 } as const;
 
 export type Tone = keyof typeof TONES;
@@ -28,7 +14,7 @@ function hexToRgb(hex: string): [number, number, number] {
 }
 
 /** The colour at position t (0 to 1) along a ramp. */
-export function colorAt(stops: readonly string[], t: number): string {
+function colorAt(stops: readonly string[], t: number): string {
   const clamped = Math.min(1, Math.max(0, t));
   const scaled = clamped * (stops.length - 1);
   const i = Math.min(stops.length - 2, Math.floor(scaled));

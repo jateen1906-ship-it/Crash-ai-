@@ -2,7 +2,6 @@ import React from "react";
 import Link from "next/link";
 import { Logo } from "@/components/layout/Logo";
 import { SUPPORT_EMAIL } from "@/lib/constants";
-import { colorAt, TONES } from "@/components/marketing/palette";
 
 const columns: { title: string; links: { href: string; label: string }[] }[] = [
   {
@@ -78,7 +77,7 @@ export function Footer() {
         className="footer-mark pointer-events-none mx-auto mt-6 max-w-6xl select-none px-3 font-display leading-[0.8] tracking-[-0.045em] sm:px-6"
       >
         {Array.from("CrashAI").map((char, i) => (
-          <span key={i} className="sw fm-char" style={{ "--wi": i, "--fc": colorAt(TONES.dusk, i / 6) } as React.CSSProperties}>
+          <span key={i} className="sw fm-char" style={{ "--wi": i, "--fc": "#ffffff" } as React.CSSProperties}>
             {char}
           </span>
         ))}

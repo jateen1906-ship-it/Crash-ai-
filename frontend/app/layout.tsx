@@ -5,7 +5,6 @@ import { Navbar } from "@/components/layout/Navbar";
 import { Footer } from "@/components/layout/Footer";
 import { Providers } from "@/components/layout/Providers";
 import { RevealRoot } from "@/components/motion/RevealRoot";
-import { CursorHalo } from "@/components/motion/CursorHalo";
 import { APP_NAME, SITE_DESCRIPTION, SITE_TITLE, SITE_URL } from "@/lib/constants";
 
 // Display: a variable grotesque, set condensed for headlines. Text: IBM Plex Sans. Code: IBM Plex Mono.
@@ -74,7 +73,6 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
           </main>
           <Footer />
           <RevealRoot />
-          <CursorHalo />
         </Providers>
       </body>
     </html>

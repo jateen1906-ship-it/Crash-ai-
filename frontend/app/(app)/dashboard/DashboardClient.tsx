@@ -17,7 +17,6 @@ import { EmptyState, PageHeader, ProgressBar, Skeleton } from "@/components/ui/F
 import { Select } from "@/components/ui/Form";
 import { RiskBadge, StatusBadge } from "@/components/ui/StatusBadges";
 import { UsageCard } from "@/components/app/UsageCard";
-import { GradientText } from "@/components/ui/GradientText";
 import { CountUp } from "@/components/motion/Interactive";
 
 const PAGE_SIZE = 20;
@@ -36,8 +35,6 @@ function StatCard({
   icon,
   label,
   value,
-  tone,
-  edge,
   note,
   delay = 0,
   className,
@@ -45,10 +42,6 @@ function StatCard({
   icon: React.ReactNode;
   label: string;
   value: React.ReactNode;
-  /** Card colour: icon tile and corner light. */
-  tone: string;
-  /** Second colour of the top edge. */
-  edge: string;
   /** A short line under the number. */
   note?: React.ReactNode;
   delay?: number;
@@ -58,17 +51,15 @@ function StatCard({
     <Card
       data-reveal
       data-spotlight
-      className={cn("group relative flex flex-col overflow-hidden p-5", className)}
-      style={{ "--tone": tone, "--edge-a": tone, "--edge-b": edge, "--d": `${delay}ms` } as React.CSSProperties}
+      className={cn("relative flex flex-col p-5", className)}
+      style={{ "--d": `${delay}ms` } as React.CSSProperties}
     >
-      <div aria-hidden className="tone-glow" />
-      <div aria-hidden className="edge-line" />
-      <div className="relative flex items-center gap-2.5 text-sm text-slate-400">
-        <span className="tone-tile flex h-8 w-8 items-center justify-center rounded-lg">{icon}</span>
+      <div className="flex items-center gap-2 text-sm text-slate-400">
+        <span className="text-slate-500">{icon}</span>
         {label}
       </div>
-      <div className="relative mt-4 font-display text-[2.4rem] leading-none tabular-nums text-white">{value}</div>
-      {note && <p className="relative mt-auto pt-3 text-xs text-slate-500">{note}</p>}
+      <div className="mt-3 text-3xl font-semibold tabular-nums text-white">{value}</div>
+      {note && <p className="mt-auto pt-3 text-xs text-slate-500">{note}</p>}
     </Card>
   );
 }
@@ -121,7 +112,7 @@ function ScanRow({ scan, onDelete }: { scan: ScanSummary; onDelete: (scan: ScanS
           <div className="flex items-center gap-3">
             <RiskBadge risk={scan.risk_level} className="hidden md:inline-flex" />
             <div className="text-right">
-              <div className={cn("tone-text-glow font-display text-2xl leading-none tabular-nums", getScoreColor(score).text)}>{formatScore(score)}</div>
+              <div className={cn("text-xl font-semibold leading-none tabular-nums", getScoreColor(score).text)}>{formatScore(score)}</div>
               <div className="mt-1 text-xs text-slate-500">
                 {scan.failed ?? 0} failed / {scan.total_tests}
               </div>
@@ -259,11 +250,7 @@ function Dashboard() {
   return (
     <div className="space-y-8">
       <PageHeader
-        title={
-          <>
-            Your <GradientText tone="tide">scans</GradientText>
-          </>
-        }
+        title="Your scans"
         description={firstName ? `Signed in as ${firstName}. Results, history and this month's usage.` : "Results, history and this month's usage."}
         actions={
           <ButtonLink href="/test">
@@ -278,8 +265,6 @@ function Dashboard() {
           icon={<Activity className="h-4 w-4" />}
           label="Total scans"
           value={statValue(stats.total_scans)}
-          tone="#6f9bff"
-          edge="#c47bff"
           note="All time"
           delay={80}
         />
@@ -287,22 +272,18 @@ function Dashboard() {
           icon={<CheckCircle2 className="h-4 w-4" />}
           label="Completed"
           value={statValue(stats.completed_scans)}
-          tone="#3fd6c6"
-          edge="#6f9bff"
           note={completedNote(stats.total_scans, stats.completed_scans)}
           delay={160}
         />
         <StatCard
           icon={<BarChart3 className="h-4 w-4" />}
           label="Average score"
-          tone="#c47bff"
-          edge="#ff5d8f"
           note="Across completed scans, out of 100"
           className="col-span-2 lg:col-span-1"
           delay={240}
           value={
             stats.average_score !== null && stats.average_score !== undefined ? (
-              <span className={cn("tone-text-glow", getScoreColor(stats.average_score).text)}>{formatScore(stats.average_score)}</span>
+              <span className={getScoreColor(stats.average_score).text}>{formatScore(stats.average_score)}</span>
             ) : (
               "—"
             )
@@ -325,7 +306,7 @@ function Dashboard() {
 
       {noScansAtAll ? (
         <EmptyState
-          icon={<ShieldCheck className="h-6 w-6 text-[#ffb08a]" />}
+          icon={<ShieldCheck className="h-6 w-6" />}
           title="Run your first scan"
           description="Try a built-in demo agent to see what a report looks like, or connect your own agent's HTTPS endpoint."
           action={
@@ -336,7 +317,6 @@ function Dashboard() {
         />
       ) : (
         <Card data-reveal className="relative overflow-hidden" style={{ "--d": "200ms" } as React.CSSProperties}>
-          <div aria-hidden className="dusk-line absolute inset-x-0 top-0" />
           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/[0.06] px-4 py-3 sm:px-5">
             <h2 className="font-semibold text-white">
               Scan history {total > 0 && <span className="font-normal text-slate-500">({total})</span>}

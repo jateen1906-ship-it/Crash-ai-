@@ -5,7 +5,10 @@ import { EndpointVisual, HistoryVisual, RunVisual } from "@/components/marketing
 import { useInView } from "@/components/motion/hooks";
 import { cn } from "@/lib/utils";
 
-const STEPS: { title: string; label: string; body: React.ReactNode; visual: React.ReactNode; glow: string; color: string }[] = [
+const ACCENT = "#ff8a5c";
+const STEP_GLOW = "radial-gradient(45% 50% at 40% 60%, rgb(255 110 70 / 0.16), transparent 72%)";
+
+const STEPS: { title: string; label: string; body: React.ReactNode; visual: React.ReactNode }[] = [
   {
     title: "Point it at your agent",
     label: "New scan",
@@ -17,8 +20,6 @@ const STEPS: { title: string; label: string; body: React.ReactNode; visual: Reac
       </>
     ),
     visual: <EndpointVisual />,
-    glow: "radial-gradient(45% 50% at 38% 62%, rgb(255 110 70 / 0.42), transparent 72%), radial-gradient(40% 45% at 70% 40%, rgb(246 195 91 / 0.26), transparent 72%)",
-    color: "#ff8a5c",
   },
   {
     title: "Pick a depth and let it run",
@@ -30,8 +31,6 @@ const STEPS: { title: string; label: string; body: React.ReactNode; visual: Reac
       </>
     ),
     visual: <RunVisual />,
-    glow: "radial-gradient(45% 50% at 36% 60%, rgb(90 130 255 / 0.42), transparent 72%), radial-gradient(40% 45% at 72% 42%, rgb(196 123 255 / 0.34), transparent 72%)",
-    color: "#a98bff",
   },
   {
     title: "Fix what slipped, then scan again",
@@ -43,8 +42,6 @@ const STEPS: { title: string; label: string; body: React.ReactNode; visual: Reac
       </>
     ),
     visual: <HistoryVisual />,
-    glow: "radial-gradient(45% 50% at 38% 62%, rgb(63 214 198 / 0.34), transparent 72%), radial-gradient(40% 45% at 70% 40%, rgb(111 155 255 / 0.28), transparent 72%)",
-    color: "#3fd6c6",
   },
 ];
 
@@ -101,7 +98,7 @@ export function HowItWorks() {
         <div aria-hidden className="absolute bottom-0 left-0 top-0 hidden w-px bg-white/[0.07] lg:block">
           <div
             ref={railRef}
-            className="h-full w-full origin-top bg-gradient-to-b from-[#ff8a5c] via-[#a98bff] to-[#3fd6c6]"
+            className="h-full w-full origin-top bg-gradient-to-b from-[#ff8a5c] to-[#ff8a5c]/30"
             style={{ transform: "scaleY(0)" }}
           />
         </div>
@@ -123,7 +120,7 @@ export function HowItWorks() {
                 )}
               >
                 <p className="font-mono text-[12px] text-slate-500">
-                  <span className="transition-colors duration-500" style={i === active ? { color: step.color } : undefined}>
+                  <span className="transition-colors duration-500" style={i === active ? { color: ACCENT } : undefined}>
                     0{i + 1}
                   </span>
                   <span className="text-slate-700"> / 03</span>
@@ -135,7 +132,7 @@ export function HowItWorks() {
               </div>
               {/* Inline visual on small screens */}
               <div className="relative mt-8 flex justify-center lg:hidden" data-reveal="scale">
-                <div aria-hidden className="pointer-events-none absolute inset-0 blur-3xl" style={{ background: step.glow }} />
+                <div aria-hidden className="pointer-events-none absolute inset-0 blur-3xl" style={{ background: STEP_GLOW }} />
                 <div className="relative w-full" aria-hidden>
                   {step.visual}
                 </div>
@@ -157,7 +154,7 @@ export function HowItWorks() {
                   "absolute inset-0 transition-opacity duration-700",
                   i === active ? "opacity-100" : "opacity-0",
                 )}
-                style={{ background: step.glow }}
+                style={{ background: STEP_GLOW }}
               />
             ))}
             {STEPS.map((step, i) => (
@@ -179,7 +176,7 @@ export function HowItWorks() {
                   <span
                     key={step.title}
                     className={cn("h-1 rounded-full transition-all duration-500", i === active ? "w-8" : "w-3 bg-white/15")}
-                    style={i === active ? { background: step.color, boxShadow: `0 0 12px ${step.color}` } : undefined}
+                    style={i === active ? { background: ACCENT } : undefined}
                   />
                 ))}
               </div>

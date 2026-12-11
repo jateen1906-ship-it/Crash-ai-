@@ -1,9 +1,7 @@
 import { Plus } from "lucide-react";
 import type { CSSProperties } from "react";
 import { FAQS } from "@/components/marketing/landing-data";
-import { DUSK } from "@/components/marketing/palette";
 
-const FAQ_TONES = [...DUSK, "#3fd6c6", "#6f9bff", "#f6c35b"];
 
 /** FAQ accordion built on <details>, so it works without JavaScript. */
 export function Faq() {
@@ -13,7 +11,7 @@ export function Faq() {
         <details
           key={item.q}
           className="faq-item group border-b border-white/[0.08]"
-          style={{ "--tone": FAQ_TONES[i % FAQ_TONES.length] } as CSSProperties}
+          style={{ "--tone": "#ff8a5c" } as CSSProperties}
         >
           <summary className="flex cursor-pointer items-center justify-between gap-6 py-6 text-left text-[17px] text-slate-100 transition-colors hover:text-white">
             {item.q}

@@ -1,6 +1,5 @@
 "use client";
 
-import type React from "react";
 import Link from "next/link";
 import { Sparkles } from "lucide-react";
 import type { Usage } from "@/types/api";
@@ -29,39 +28,36 @@ export function UsageCard({
     <Card
       data-reveal
       data-spotlight
-      className={cn("group relative overflow-hidden p-5", className)}
-      style={{ "--tone": "#ff8a5c", "--edge-a": "#f6c35b", "--edge-b": "#ff5d8f" } as React.CSSProperties}
+      className={cn("relative p-5", className)}
     >
-      <div aria-hidden className="tone-glow" />
-      <div aria-hidden className="edge-line" />
-      <div className="relative flex items-start justify-between gap-3">
+      <div className="flex items-start justify-between gap-3">
         <div>
           <p className="text-sm font-medium text-white">{usage.plan.name} plan</p>
           <p className="text-xs text-slate-500">Usage this month</p>
         </div>
         {isFree && showUpgrade && (
-          <Link href="/pricing" className="relative z-[4] inline-flex shrink-0 items-center gap-1 text-sm font-medium text-[#ffb08a] transition-colors hover:text-[#ffd2bd]">
+          <Link href="/pricing" className="relative z-[4] inline-flex shrink-0 items-center gap-1 text-sm font-medium text-brand-300 transition-colors hover:text-brand-200">
             <Sparkles className="h-4 w-4" /> Upgrade
           </Link>
         )}
       </div>
-      <div className="relative mt-4 flex items-baseline gap-1.5">
-        <span className="font-display text-[2.4rem] leading-none tabular-nums text-white">{usage.scans_used}</span>
+      <div className="mt-3 flex items-baseline gap-1.5">
+        <span className="text-3xl font-semibold tabular-nums text-white">{usage.scans_used}</span>
         <span className="text-sm text-slate-500">/ {limit} scans</span>
       </div>
       <ProgressBar
         value={pct}
-        className="relative mt-3"
+        className="mt-3"
         barClassName={
           pct >= 100
-            ? "from-rose-500 via-rose-400 to-rose-400"
+            ? "from-rose-500 to-rose-400"
             : low
-              ? "from-[#f6c35b] via-[#fbab5f] to-[#ff8a5c]"
-              : "from-[#f6c35b] via-[#ff8a5c] to-[#ff5d8f]"
+              ? "from-amber-500 to-amber-400"
+              : undefined
         }
         label="Monthly scan usage"
       />
-      <p className="relative mt-2 text-xs text-slate-500">
+      <p className="mt-2 text-xs text-slate-500">
         {usage.scans_remaining > 0
           ? `${usage.scans_remaining} remaining · resets ${resetLabel}`
           : `Limit reached · resets ${resetLabel}`}

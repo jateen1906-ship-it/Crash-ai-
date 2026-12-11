@@ -1,7 +1,6 @@
 import React from "react";
 import { cn } from "@/lib/utils";
 import { SplitWords, wordCount } from "@/components/motion/Split";
-import type { Tone } from "@/components/marketing/palette";
 
 /** Full-width page section with a centred content column. */
 export function Section({
@@ -36,12 +35,10 @@ export function Heading({
   className,
   size = "lg",
   accent,
-  tone = "bloom",
 }: {
   id?: string;
-  /** The end of `title` to paint with a gradient from `tone`. */
+  /** The end of `title`, set in a quieter grey. */
   accent?: string;
-  tone?: Tone;
   title: React.ReactNode;
   aside?: React.ReactNode;
   lead?: React.ReactNode;
@@ -70,7 +67,7 @@ export function Heading({
             const head = t.slice(0, t.length - accent.length).trim();
             return (
               <>
-                {head && <SplitWords text={head} />} <SplitWords text={accent} start={wordCount(head)} tone={tone} />
+                {head && <SplitWords text={head} />} <SplitWords text={accent} start={wordCount(head)} className="text-slate-400" />
               </>
             );
           })()}

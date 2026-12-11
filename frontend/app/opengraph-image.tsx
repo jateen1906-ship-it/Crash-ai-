@@ -82,8 +82,6 @@ export default async function OpengraphImage() {
         <div style={{ ...layer, backgroundImage: "radial-gradient(ellipse 860px 600px at 96% 14%, rgba(255,98,54,0.42), rgba(7,8,12,0) 72%)" }} />
         <div style={{ ...layer, backgroundImage: "radial-gradient(ellipse 420px 280px at 92% 12%, rgba(255,160,127,0.38), rgba(7,8,12,0) 70%)" }} />
         <div style={{ ...layer, backgroundImage: "radial-gradient(ellipse 780px 440px at 0% 0%, rgba(111,155,255,0.22), rgba(7,8,12,0) 70%)" }} />
-        <div style={{ ...layer, backgroundImage: "radial-gradient(ellipse 620px 420px at 70% 108%, rgba(196,123,255,0.24), rgba(7,8,12,0) 70%)" }} />
-        <div style={{ ...layer, backgroundImage: "radial-gradient(ellipse 520px 360px at 18% 110%, rgba(255,93,143,0.16), rgba(7,8,12,0) 70%)" }} />
 
         <div
           style={{
@@ -141,7 +139,7 @@ export default async function OpengraphImage() {
                   display: "flex",
                   alignSelf: "flex-start",
                   color: "transparent",
-                  backgroundImage: "linear-gradient(90deg, #f6c35b 0%, #ff8a5c 35%, #ff5d8f 70%, #c47bff 100%)",
+                  backgroundImage: "linear-gradient(90deg, #ffb592 0%, #ff7f55 100%)",
                   backgroundClip: "text",
                 }}
               >
@@ -160,7 +158,7 @@ export default async function OpengraphImage() {
                 height: 1,
                 width: "100%",
                 backgroundImage:
-                  "linear-gradient(90deg, rgba(246,195,91,0.75) 0%, rgba(255,93,143,0.6) 22%, rgba(196,123,255,0.4) 42%, rgba(255,255,255,0.09) 62%, rgba(255,255,255,0.09) 100%)",
+                  "linear-gradient(90deg, rgba(255,127,85,0.7) 0%, rgba(255,255,255,0.09) 40%, rgba(255,255,255,0.09) 100%)",
               }}
             />
             <div style={{ display: "flex", marginTop: 24, gap: 34 }}>

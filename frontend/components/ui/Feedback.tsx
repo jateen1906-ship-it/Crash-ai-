@@ -39,7 +39,7 @@ export function ProgressBar({
       className={cn("h-2 w-full overflow-hidden rounded-full bg-white/[0.06]", className)}
     >
       <div
-        className={cn("h-full rounded-full bg-gradient-to-r from-[#6f9bff] via-[#c47bff] to-[#ff8a5c] transition-[width] duration-500 ease-out", barClassName)}
+        className={cn("h-full rounded-full bg-gradient-to-r from-brand-600 to-brand-400 transition-[width] duration-500 ease-out", barClassName)}
         style={{ width: `${pct}%` }}
       />
     </div>
@@ -67,7 +67,7 @@ export function EmptyState({
       )}
     >
       {icon && (
-        <div className="palette-tile mb-4 flex h-12 w-12 items-center justify-center rounded-xl">
+        <div className="mb-4 flex h-12 w-12 items-center justify-center rounded-xl bg-white/[0.04] text-slate-300 ring-1 ring-inset ring-white/10">
           {icon}
         </div>
       )}
