@@ -11,11 +11,13 @@ from sqlalchemy import func, select
 
 from backend.app.services.accounts import effective_plan_id
 from backend.app.services.comparison import comparison_for
+from backend.app.services.schedules import target_key
 from backend.app.core.plans import current_period, get_plan
 from backend.app.core.rate_limit import scan_create_limiter
 from backend.app.db.database import get_db_session
 from backend.app.db.models import ScanRecord, UserRecord
 from backend.app.db.repository import (
+    ScheduleRepository,
     ACTIVE_SCAN_STATUSES,
     BILLABLE_SCAN_STATUSES,
     ScanRepository,
@@ -344,6 +346,16 @@ async def delete_test_run(scan_id: str, user: UserRecord = Depends(get_current_u
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
+async def _auto_scan_for(record: ScanRecord) -> str | None:
+    if not record.user_id:
+        return None
+    key = target_key(record.agent_id, record.custom_target_config)
+    for sched in await ScheduleRepository.list_for_user(record.user_id):
+        if target_key(sched.agent_id, sched.custom_target_config) == key:
+            return sched.id
+    return None
+
+
 @router.get(
     "/{scan_id}/results",
     response_model=ScanResultsResponse,
@@ -391,6 +403,7 @@ async def get_scan_results(scan_id: str, user: UserRecord = Depends(get_current_
         created_at=record.created_at,
         completed_at=record.completed_at,
         comparison=await comparison_for(record),
+        auto_scan_id=await _auto_scan_for(record),
     )
 
 

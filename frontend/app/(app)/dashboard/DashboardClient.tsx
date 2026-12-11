@@ -17,6 +17,7 @@ import { EmptyState, PageHeader, ProgressBar, Skeleton } from "@/components/ui/F
 import { Select } from "@/components/ui/Form";
 import { RiskBadge, StatusBadge } from "@/components/ui/StatusBadges";
 import { UsageCard } from "@/components/app/UsageCard";
+import { AutoScans } from "@/components/app/AutoScans";
 import { CountUp } from "@/components/motion/Interactive";
 
 const PAGE_SIZE = 20;
@@ -303,6 +304,8 @@ function Dashboard() {
           {error}
         </Alert>
       )}
+
+      {!noScansAtAll && !loading && <AutoScans />}
 
       {noScansAtAll ? (
         <EmptyState

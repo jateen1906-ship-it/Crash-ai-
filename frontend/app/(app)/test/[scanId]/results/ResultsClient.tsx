@@ -7,6 +7,7 @@ import {
   ArrowDownRight,
   ArrowLeft,
   ArrowUpRight,
+  CalendarClock,
   CheckCircle2,
   ChevronDown,
   Download,
@@ -67,6 +68,58 @@ function summarySentence(r: ScanResultsResponse, bySeverity: Record<Severity, nu
   const top = SEVERITY_ORDER.find((sev) => bySeverity[sev] > 0);
   const next = top ? ` Start with the ${plural(bySeverity[top], `${SEVERITY_CONFIG[top].label.toLowerCase()} finding`)}.` : "";
   return `${head}.${next}`;
+}
+
+function WeeklyButton({ scanId, initialOn }: { scanId: string; initialOn: boolean }) {
+  const [on, setOn] = useState(initialOn);
+  const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState<{ message: string; code?: string } | null>(null);
+
+  if (on) {
+    return (
+      <ButtonLink href="/dashboard" variant="outline" title="Manage auto-scans on your dashboard">
+        <CalendarClock className="h-4 w-4 text-emerald-300" /> Weekly scan on
+      </ButtonLink>
+    );
+  }
+
+  const turnOn = async () => {
+    setBusy(true);
+    setProblem(null);
+    try {
+      await api.createScheduleFromScan(scanId);
+      setOn(true);
+    } catch (err) {
+      const code = err instanceof api.ApiClientError ? err.code : undefined;
+      if (code === "ALREADY_SCHEDULED") setOn(true);
+      else setProblem({ message: api.errorMessage(err, "Couldn't turn on weekly auto-scan."), code });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div className="relative">
+      <Button variant="outline" onClick={turnOn} isLoading={busy} title="Re-scan this agent every week and email you if it gets worse">
+        <CalendarClock className="h-4 w-4" /> Scan weekly
+      </Button>
+      {problem && (
+        <div className="absolute right-0 top-full z-10 mt-2 w-72 rounded-lg border border-white/10 bg-ink-900 p-3 text-sm text-slate-300 shadow-xl">
+          <p>{problem.message}</p>
+          {problem.code === "NEEDS_CREDENTIALS" && (
+            <Link href={`/test?rerun=${scanId}&weekly=1`} className="mt-2 inline-block font-medium text-white underline underline-offset-4">
+              Set it up with the key
+            </Link>
+          )}
+          {problem.code === "SCHEDULE_LIMIT" && (
+            <Link href="/dashboard" className="mt-2 inline-block font-medium text-white underline underline-offset-4">
+              Manage auto-scans
+            </Link>
+          )}
+        </div>
+      )}
+    </div>
+  );
 }
 
 function ChangeList({ title, items, tone }: { title: string; items: ComparisonTest[]; tone: "good" | "bad" }) {
@@ -423,6 +476,7 @@ function Results({ scanId }: { scanId: string }) {
           <ButtonLink href={`/test?rerun=${scanId}`}>
             <RotateCcw className="h-4 w-4" /> Run again
           </ButtonLink>
+          <WeeklyButton scanId={scanId} initialOn={!!results.auto_scan_id} />
           <Button variant="outline" onClick={() => downloadJson(`crashai-report-${scanId.slice(0, 8)}.json`, results)}>
             <Download className="h-4 w-4" /> Export<span className="hidden sm:inline"> JSON</span>
           </Button>

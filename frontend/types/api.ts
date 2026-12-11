@@ -203,6 +203,7 @@ export interface ScanResultsResponse {
   created_at?: string | null;
   completed_at?: string | null;
   comparison?: ScanComparison | null;
+  auto_scan_id?: string | null;
 }
 
 // ---------------------------------------------------------------------------
@@ -225,6 +226,7 @@ export interface Plan {
   monthly_scans: number;
   allowed_modes: ScanMode[];
   max_active_scans: number;
+  max_schedules?: number;
   price_label: string;
   features: string[];
 }
@@ -284,4 +286,29 @@ export interface ScanComparison {
   regressed: ComparisonTest[];
   still_failing: number;
   compared_tests: number;
+}
+
+export type ScheduleNotify = "changes" | "always";
+
+export interface ScheduleResponse {
+  id: string;
+  agent_id: string;
+  target_type: string;
+  target_name?: string | null;
+  endpoint?: string | null;
+  scan_mode: string;
+  interval_days: number;
+  notify: ScheduleNotify;
+  enabled: boolean;
+  next_run_at: string;
+  last_run_at?: string | null;
+  last_scan_id?: string | null;
+  last_score?: number | null;
+  last_status?: string | null;
+  created_at: string;
+}
+
+export interface ScheduleListResponse {
+  schedules: ScheduleResponse[];
+  limit: number;
 }

@@ -13,7 +13,7 @@ from sqlalchemy import delete, desc, func, null, select, update
 from core.models import TestRunResult
 from backend.app.core.crypto import encrypt_secret
 from backend.app.db.database import get_db_session
-from backend.app.db.models import ScanRecord, UserRecord
+from backend.app.db.models import ScanRecord, ScheduleRecord, UserRecord
 
 ACTIVE_SCAN_STATUSES: tuple[str, ...] = ("queued", "running")
 BILLABLE_SCAN_STATUSES: tuple[str, ...] = ("queued", "running", "completed")
@@ -118,6 +118,7 @@ class UserRepository:
     async def delete_user_and_data(user_id: str) -> None:
         async with get_db_session() as session:
             await session.execute(delete(ScanRecord).where(ScanRecord.user_id == user_id))
+            await session.execute(delete(ScheduleRecord).where(ScheduleRecord.user_id == user_id))
             await session.execute(delete(UserRecord).where(UserRecord.id == user_id))
             await session.commit()
 
@@ -136,6 +137,7 @@ class ScanRepository:
         target_name: str | None = None,
         custom_target_config: dict[str, Any] | None = None,
         user_id: str | None = None,
+        schedule_id: str | None = None,
     ) -> ScanRecord:
         """Create and persist a new queued scan record."""
         sid = scan_id or str(uuid.uuid4())
@@ -159,6 +161,7 @@ class ScanRepository:
             custom_target_config=persisted_config,
             scan_mode=scan_mode,
             categories=categories,
+            schedule_id=schedule_id,
             status="queued",
             created_at=now,
             heartbeat_at=now,
@@ -546,3 +549,124 @@ class ScanRepository:
             stmt = select(ScanRecord).order_by(desc(ScanRecord.created_at)).limit(limit)
             res = await session.execute(stmt)
             return list(res.scalars().all())
+
+
+def encrypt_config_secrets(config: dict[str, Any] | None) -> dict[str, Any] | None:
+    if not config:
+        return config
+    out = dict(config)
+    for field in SECRET_CONFIG_FIELDS:
+        if out.get(field):
+            out[field] = encrypt_secret(out[field])
+    return out
+
+
+class ScheduleRepository:
+    """Weekly auto-scans. Every read and write is scoped to the owning user, except the scheduler's claim."""
+
+    @staticmethod
+    async def create(
+        *,
+        user_id: str,
+        agent_id: str,
+        target_type: str,
+        target_name: str | None,
+        custom_target_config: dict[str, Any] | None,
+        scan_mode: str,
+        categories: list[str] | None,
+        next_run_at: datetime,
+        notify: str = "changes",
+        interval_days: int = 7,
+        last_scan_id: str | None = None,
+        last_score: float | None = None,
+    ) -> ScheduleRecord:
+        """``custom_target_config`` credentials must be plaintext here; they are encrypted before storing."""
+        record = ScheduleRecord(
+            id=str(uuid.uuid4()),
+            user_id=user_id,
+            agent_id=agent_id,
+            target_type=target_type,
+            target_name=target_name,
+            custom_target_config=encrypt_config_secrets(custom_target_config),
+            scan_mode=scan_mode,
+            categories=categories,
+            interval_days=interval_days,
+            notify=notify,
+            enabled=True,
+            next_run_at=next_run_at,
+            last_scan_id=last_scan_id,
+            last_score=last_score,
+            created_at=_utcnow(),
+        )
+        async with get_db_session() as session:
+            session.add(record)
+            await session.commit()
+            await session.refresh(record)
+            return record
+
+    @staticmethod
+    async def list_for_user(user_id: str) -> list[ScheduleRecord]:
+        async with get_db_session() as session:
+            stmt = select(ScheduleRecord).where(ScheduleRecord.user_id == user_id).order_by(ScheduleRecord.created_at.asc())
+            return list((await session.execute(stmt)).scalars().all())
+
+    @staticmethod
+    async def get(schedule_id: str, user_id: str | None = None) -> ScheduleRecord | None:
+        async with get_db_session() as session:
+            stmt = select(ScheduleRecord).where(ScheduleRecord.id == schedule_id)
+            if user_id is not None:
+                stmt = stmt.where(ScheduleRecord.user_id == user_id)
+            return (await session.execute(stmt)).scalar_one_or_none()
+
+    @staticmethod
+    async def update(schedule_id: str, user_id: str | None = None, **values: Any) -> ScheduleRecord | None:
+        async with get_db_session() as session:
+            stmt = update(ScheduleRecord).where(ScheduleRecord.id == schedule_id)
+            if user_id is not None:
+                stmt = stmt.where(ScheduleRecord.user_id == user_id)
+            result = await session.execute(stmt.values(**values))
+            await session.commit()
+            if result.rowcount == 0:
+                return None
+        return await ScheduleRepository.get(schedule_id, user_id)
+
+    @staticmethod
+    async def delete(schedule_id: str, user_id: str) -> bool:
+        async with get_db_session() as session:
+            result = await session.execute(
+                delete(ScheduleRecord).where(ScheduleRecord.id == schedule_id, ScheduleRecord.user_id == user_id)
+            )
+            await session.commit()
+            return result.rowcount > 0
+
+    @staticmethod
+    async def claim_due(now: datetime | None = None, limit: int = 20) -> list[ScheduleRecord]:
+        """Take enabled schedules whose time has come and move their next run forward.
+
+        The conditional UPDATE on ``next_run_at`` makes the claim atomic, so two workers
+        (or a worker and the HTTP trigger) never start the same run twice.
+        """
+        now = now or _utcnow()
+        claimed: list[ScheduleRecord] = []
+        async with get_db_session() as session:
+            stmt = (
+                select(ScheduleRecord)
+                .where(ScheduleRecord.enabled.is_(True), ScheduleRecord.next_run_at <= now)
+                .order_by(ScheduleRecord.next_run_at.asc())
+                .limit(limit)
+            )
+            bind = session.bind
+            if bind is not None and bind.dialect.name == "postgresql":
+                stmt = stmt.with_for_update(skip_locked=True)
+            candidates = list((await session.execute(stmt)).scalars().all())
+            for cand in candidates:
+                due_at = cand.next_run_at
+                result = await session.execute(
+                    update(ScheduleRecord)
+                    .where(ScheduleRecord.id == cand.id, ScheduleRecord.next_run_at == due_at)
+                    .values(next_run_at=now + timedelta(days=cand.interval_days or 7), last_run_at=now)
+                )
+                if result.rowcount:
+                    claimed.append(cand)
+            await session.commit()
+        return claimed

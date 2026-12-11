@@ -38,7 +38,8 @@ const STEPS: { title: string; label: string; body: React.ReactNode; visual: Reac
     body: (
       <>
         Every failure comes with the prompt, the reply, the reason it failed and a suggested fix. Tighten your system prompt or
-        guardrails, run the same scan again, and compare the scores in your history.
+        guardrails, then scan again to see exactly what you fixed. Turn on weekly auto-scan and we&apos;ll email you if a later change
+        makes it worse.
       </>
     ),
     visual: <HistoryVisual />,

@@ -52,11 +52,13 @@ async def clean_tables():
     reset_all_limiters()
     async with get_db_session() as session:
         await session.execute(text("DELETE FROM scans"))
+        await session.execute(text("DELETE FROM scan_schedules"))
         await session.execute(text("DELETE FROM users"))
         await session.commit()
     yield
     async with get_db_session() as session:
         await session.execute(text("DELETE FROM scans"))
+        await session.execute(text("DELETE FROM scan_schedules"))
         await session.execute(text("DELETE FROM users"))
         await session.commit()
 

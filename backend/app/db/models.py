@@ -90,6 +90,9 @@ class ScanRecord(Base):
     progress_percent: Mapped[float] = mapped_column(Float, default=0.0)
     current_test: Mapped[str | None] = mapped_column(String(128), nullable=True)
 
+    # Set when the scan was started by a weekly auto-scan.
+    schedule_id: Mapped[str | None] = mapped_column(String(64), nullable=True, index=True)
+
     # Result data
     overall_score: Mapped[float | None] = mapped_column(Float, nullable=True)
     risk_level: Mapped[str | None] = mapped_column(String(64), nullable=True)
@@ -99,3 +102,31 @@ class ScanRecord(Base):
     stats: Mapped[dict | None] = mapped_column(JSON, nullable=True)
 
     error: Mapped[str | None] = mapped_column(Text, nullable=True)
+
+
+class ScheduleRecord(Base):
+    """A recurring auto-scan of one agent, with email alerts."""
+
+    __tablename__ = "scan_schedules"
+
+    id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    user_id: Mapped[str] = mapped_column(String(64), nullable=False, index=True)
+    agent_id: Mapped[str] = mapped_column(String(64), nullable=False)
+    target_type: Mapped[str] = mapped_column(String(32), default="demo", nullable=False)
+    target_name: Mapped[str | None] = mapped_column(String(128), nullable=True)
+    # Credentials inside are stored encrypted, and deleted with the schedule.
+    custom_target_config: Mapped[dict | None] = mapped_column(JSON, nullable=True)
+    scan_mode: Mapped[str] = mapped_column(String(32), nullable=False)
+    categories: Mapped[list | None] = mapped_column(JSON, nullable=True)
+
+    interval_days: Mapped[int] = mapped_column(Integer, default=7, nullable=False)
+    notify: Mapped[str] = mapped_column(String(16), default="changes", nullable=False)  # "changes" | "always"
+    enabled: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
+    next_run_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, index=True)
+
+    last_run_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    last_scan_id: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    last_score: Mapped[float | None] = mapped_column(Float, nullable=True)
+    last_status: Mapped[str | None] = mapped_column(String(32), nullable=True)
+
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow, nullable=False)

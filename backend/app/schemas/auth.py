@@ -110,6 +110,7 @@ class PlanResponse(BaseModel):
     monthly_scans: int
     allowed_modes: list[str]
     max_active_scans: int
+    max_schedules: int = 0
     price_label: str
     features: list[str]
 

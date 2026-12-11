@@ -22,6 +22,7 @@ class Plan:
     monthly_scans: int
     allowed_modes: tuple[str, ...]
     max_active_scans: int
+    max_schedules: int
     price_label: str
     features: tuple[str, ...]
 
@@ -34,12 +35,14 @@ def _free_plan() -> Plan:
         monthly_scans=monthly,
         allowed_modes=("quick", "standard"),
         max_active_scans=1,
+        max_schedules=env_int("CRASHAI_FREE_SCHEDULES", 1, minimum=0),
         price_label="$0",
         features=(
             f"{monthly} scans per month",
             "Quick & Standard scan depth",
             "Built-in demo agents",
             "Test your own HTTPS agent",
+            "Weekly auto-scan of 1 agent, with email alerts",
             "Full findings & evidence reports",
         ),
     )
@@ -53,11 +56,13 @@ def _pro_plan() -> Plan:
         monthly_scans=monthly,
         allowed_modes=("quick", "standard", "deep"),
         max_active_scans=3,
+        max_schedules=env_int("CRASHAI_PRO_SCHEDULES", 10, minimum=0),
         price_label=env_str("CRASHAI_PRO_PRICE_LABEL", "$29/mo"),
         features=(
             f"{monthly} scans per month",
             "Deep scans with adversarial variations",
             "Up to 3 scans running in parallel",
+            "Weekly auto-scans of up to 10 agents",
             "Everything in Free",
         ),
     )

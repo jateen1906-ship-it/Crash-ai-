@@ -25,6 +25,9 @@ import {
   TestConnectionRequest,
   TestConnectionResponse,
   TestSuiteResponse,
+  ScheduleListResponse,
+  ScheduleNotify,
+  ScheduleResponse,
 } from "@/types/api";
 import { API_BASE_URL } from "./constants";
 
@@ -306,4 +309,30 @@ export function testCustomAgentConnection(payload: TestConnectionRequest): Promi
     body: JSON.stringify(payload),
     timeoutMs: 45_000,
   });
+}
+
+// ---------------------------------------------------------------------------
+// Weekly auto-scans
+// ---------------------------------------------------------------------------
+export function listSchedules(): Promise<ScheduleListResponse> {
+  return request<ScheduleListResponse>("/schedules");
+}
+
+export function createSchedule(scan: CrashTestRequest, notify: ScheduleNotify = "changes"): Promise<ScheduleResponse> {
+  return request<ScheduleResponse>("/schedules", { method: "POST", body: JSON.stringify({ scan, notify }) });
+}
+
+export function createScheduleFromScan(scanId: string, notify: ScheduleNotify = "changes"): Promise<ScheduleResponse> {
+  return request<ScheduleResponse>(`/schedules/from-scan/${encodeURIComponent(scanId)}`, {
+    method: "POST",
+    body: JSON.stringify({ notify }),
+  });
+}
+
+export function updateSchedule(id: string, changes: { enabled?: boolean; notify?: ScheduleNotify }): Promise<ScheduleResponse> {
+  return request<ScheduleResponse>(`/schedules/${encodeURIComponent(id)}`, { method: "PATCH", body: JSON.stringify(changes) });
+}
+
+export function deleteSchedule(id: string): Promise<void> {
+  return request<void>(`/schedules/${encodeURIComponent(id)}`, { method: "DELETE" });
 }

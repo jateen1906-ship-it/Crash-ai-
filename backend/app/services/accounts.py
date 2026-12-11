@@ -14,6 +14,7 @@ def plan_to_response(plan: Plan) -> PlanResponse:
         monthly_scans=plan.monthly_scans,
         allowed_modes=list(plan.allowed_modes),
         max_active_scans=plan.max_active_scans,
+        max_schedules=plan.max_schedules,
         price_label=plan.price_label,
         features=list(plan.features),
     )

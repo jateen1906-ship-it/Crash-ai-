@@ -155,6 +155,16 @@ Vercel's Root Directory must be `frontend`.
 
 Until all three Stripe variables are set, the pricing page shows Pro as "Coming soon".
 
+### Weekly auto-scans
+
+Users can have an agent re-scanned every week, and get an email when it gets less safe (or after every run, if they choose).
+
+- Free plans get 1 auto-scan and Pro gets 10 (`CRASHAI_FREE_SCHEDULES`, `CRASHAI_PRO_SCHEDULES`). Each run uses one of the month's scans.
+- The scan worker checks for due auto-scans every 5 minutes while it runs.
+- Because Render's free plan sleeps, `.github/workflows/auto-scans.yml` calls `POST /api/v1/schedules/run-due` once an hour, which wakes the API and starts anything due. The endpoint is public: it only starts runs whose time has come, each exactly once. Set the repository variable `CRASHAI_API_URL` if the API lives somewhere else.
+- Keys for agents with auto-scan on stay encrypted in the database until the auto-scan is turned off.
+- Alerts are sent with the same email provider as password resets, so they need `BREVO_API_KEY` or `RESEND_API_KEY`.
+
 ---
 
 ## Repository layout

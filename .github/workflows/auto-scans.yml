@@ -1,0 +1,25 @@
+name: Auto-scans
+
+# Render's free plan sleeps when nobody visits. Once an hour this wakes the API and asks it
+# to start any weekly auto-scans that are due. The endpoint is public and safe to call: it only
+# starts scans whose time has already come, and each one only once.
+on:
+  schedule:
+    - cron: "17 * * * *"
+  workflow_dispatch:
+
+jobs:
+  trigger:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Start due auto-scans
+        env:
+          API: ${{ vars.CRASHAI_API_URL || 'https://crashai-api.onrender.com/api/v1' }}
+        run: |
+          for i in 1 2 3 4 5 6; do
+            if curl -fsS -X POST "$API/schedules/run-due" --max-time 60; then echo; exit 0; fi
+            echo "API not awake yet (attempt $i); retrying in 20s"
+            sleep 20
+          done
+          exit 1

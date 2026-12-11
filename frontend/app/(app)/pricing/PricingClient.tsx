@@ -43,6 +43,7 @@ const FALLBACK_PLANS: Plan[] = [
       "Quick & Standard scan depth",
       "Built-in demo agents",
       "Test your own HTTPS agent",
+      "Weekly auto-scan of 1 agent, with email alerts",
       "Full findings & evidence reports",
     ],
   },
@@ -53,7 +54,7 @@ const FALLBACK_PLANS: Plan[] = [
     allowed_modes: ["quick", "standard", "deep"],
     max_active_scans: 3,
     price_label: "$29/mo",
-    features: ["300 scans per month", "Deep scans with adversarial variations", "Up to 3 scans running in parallel", "Everything in Free"],
+    features: ["300 scans per month", "Deep scans with adversarial variations", "Up to 3 scans running in parallel", "Weekly auto-scans of up to 10 agents", "Everything in Free"],
   },
 ];
 

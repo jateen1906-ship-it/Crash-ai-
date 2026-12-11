@@ -28,7 +28,13 @@ export default function PrivacyPage() {
         </li>
         <li>
           <strong>Credentials for your agent:</strong> bearer tokens or API keys you enter are encrypted at rest, used only to call the endpoint
-          you configured during your scan, and deleted from our database when the scan finishes.
+          you configured during your scan, and deleted from our database when the scan finishes. If you turn on weekly auto-scan for an
+          agent, its key stays encrypted so the weekly scan can run, and is deleted as soon as you turn the auto-scan off or delete your
+          account.
+        </li>
+        <li>
+          <strong>Auto-scan emails:</strong> if you turn on weekly auto-scan, we email the address on your account when a scan finds your
+          agent got less safe (or after every scan, if you choose). You can change or stop this from your dashboard.
         </li>
         <li>
           <strong>Scan results:</strong> the test prompts we send, your agent&apos;s replies, and the resulting scores and findings.

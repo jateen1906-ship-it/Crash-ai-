@@ -41,6 +41,7 @@ STALE_SCAN_THRESHOLD_SECONDS: int = 60
 STALE_RECOVERY_INTERVAL_SECONDS: float = 60.0
 IDLE_POLL_MIN_SECONDS: float = 1.0
 ERROR_BACKOFF_SECONDS: float = 5.0
+SCHEDULE_CHECK_SECONDS: float = 300.0  # how often a running worker looks for due auto-scans
 
 
 def _env_float(name: str, default: float) -> float:
@@ -306,6 +307,13 @@ class ScanWorker:
                 await ScanRepository.scrub_secrets(scan_id)
             except Exception as exc:
                 logger.warning("Failed to scrub credentials for scan %s: %s", scan_id, exc)
+            if scan_record.schedule_id:
+                try:
+                    from backend.app.services.schedules import notify_scan_finished
+
+                    await notify_scan_finished(scan_id)
+                except Exception as exc:
+                    logger.warning("Auto-scan alert for scan %s failed: %s", scan_id, exc)
 
     @staticmethod
     async def _await_cancelled(task: asyncio.Task) -> None:
@@ -335,6 +343,16 @@ class ScanWorker:
         # A finished scan frees a slot: look for queued work right away.
         task.add_done_callback(lambda _t: self.wake())
 
+    async def _run_due_schedules(self) -> None:
+        try:
+            from backend.app.services.schedules import run_due_schedules
+
+            queued = await run_due_schedules()
+            if queued:
+                logger.info("Worker %s queued %d auto-scan(s).", self.worker_id, queued)
+        except Exception as exc:
+            logger.warning("Checking auto-scans failed: %s", exc)
+
     async def run_loop(self, poll_interval: float | None = None) -> None:
         """Continuously claim and execute queued scans with bounded concurrency."""
         self._running = True
@@ -347,6 +365,7 @@ class ScanWorker:
         await self._recover_stale()
         last_recovery = time.monotonic()
         last_activity = time.monotonic()
+        last_schedule_check = 0.0
 
         idle_delay = poll_interval or IDLE_POLL_MIN_SECONDS
         logger.info("Worker %s polling for queued scans (concurrency=%d)...", self.worker_id, self.concurrency)
@@ -360,6 +379,10 @@ class ScanWorker:
                     if now - last_recovery >= recovery_interval:
                         await self._recover_stale()
                         last_recovery = time.monotonic()
+
+                    if now - last_schedule_check >= SCHEDULE_CHECK_SECONDS:
+                        last_schedule_check = now
+                        await self._run_due_schedules()
 
                     if len(self._tasks) < self.concurrency:
                         claimed = await ScanRepository.claim_next_queued_scan(worker_id=self.worker_id)

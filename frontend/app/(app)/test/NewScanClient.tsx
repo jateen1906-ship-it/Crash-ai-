@@ -140,6 +140,7 @@ function NewScanForm() {
   const [templateText, setTemplateText] = useState(JSON.stringify({ message: ATTACK }, null, 2));
   const [responsePath, setResponsePath] = useState("response");
   const [authorized, setAuthorized] = useState(false);
+  const [weekly, setWeekly] = useState(() => searchParams.get("weekly") === "1");
 
   const [errors, setErrors] = useState<FormErrors>({});
   const [testing, setTesting] = useState(false);
@@ -305,13 +306,27 @@ function NewScanForm() {
     }
 
     setSubmitting(true);
+    const payload = {
+      agent_id: agentId,
+      scan_mode: effectiveMode,
+      categories: categories.length === suites.length ? null : categories,
+      custom_target: customTarget,
+    };
+    if (weekly) {
+      // Set up the auto-scan first, so a plan limit is shown here instead of being lost after the scan starts.
+      try {
+        await api.createSchedule(payload);
+      } catch (err) {
+        const code = err instanceof api.ApiClientError ? err.code : undefined;
+        if (code !== "ALREADY_SCHEDULED") {
+          setSubmitError({ message: api.errorMessage(err, "Couldn't turn on weekly auto-scan."), code });
+          setSubmitting(false);
+          return;
+        }
+      }
+    }
     try {
-      const res = await api.startTestRun({
-        agent_id: agentId,
-        scan_mode: effectiveMode,
-        categories: categories.length === suites.length ? null : categories,
-        custom_target: customTarget,
-      });
+      const res = await api.startTestRun(payload);
       refresh();
       router.push(`/test/${res.scan_id}`);
     } catch (err) {
@@ -788,12 +803,33 @@ function NewScanForm() {
             )}
           </dl>
 
+          <label className="flex cursor-pointer items-start gap-3 rounded-lg border border-white/[0.06] bg-white/[0.02] p-3 text-sm text-slate-300">
+            <input
+              type="checkbox"
+              checked={weekly}
+              onChange={(e) => setWeekly(e.target.checked)}
+              className="mt-0.5 h-4 w-4 cursor-pointer accent-brand-500"
+            />
+            <span>
+              <span className="font-medium text-white">Repeat every week</span>
+              <span className="mt-0.5 block text-xs leading-relaxed text-slate-400">
+                We&apos;ll re-scan this agent weekly and email you if it gets less safe.
+                {isCustom && authType !== "none" && " Its key is kept encrypted until you turn this off."}
+              </span>
+            </span>
+          </label>
+
           {submitError && (
             <Alert tone={submitError.code === "TOO_MANY_ACTIVE_SCANS" ? "warning" : "error"}>
               <p>{submitError.message}</p>
               {(submitError.code === "QUOTA_EXCEEDED" || submitError.code === "PLAN_UPGRADE_REQUIRED") && (
                 <Link href="/pricing" className="mt-1 inline-block font-medium underline">
                   See Pro plan
+                </Link>
+              )}
+              {submitError.code === "SCHEDULE_LIMIT" && (
+                <Link href="/dashboard" className="mt-1 inline-block font-medium underline">
+                  Manage auto-scans
                 </Link>
               )}
               {submitError.code === "TOO_MANY_ACTIVE_SCANS" && (

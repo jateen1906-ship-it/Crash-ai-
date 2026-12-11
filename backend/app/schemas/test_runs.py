@@ -372,3 +372,4 @@ class ScanResultsResponse(BaseModel):
     created_at: datetime | None = Field(default=None, description="Scan creation timestamp")
     completed_at: datetime | None = Field(default=None, description="Scan completion timestamp")
     comparison: ScanComparison | None = Field(default=None, description="Change since the previous scan of the same agent")
+    auto_scan_id: str | None = Field(default=None, description="Weekly auto-scan already watching this agent, if any")
