@@ -10,7 +10,7 @@ export const API_BASE_URL = (process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.
 /** Public site URL, used for SEO metadata, sitemap and robots. */
 export const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000").replace(/\/+$/, "");
 
-export const SUPPORT_EMAIL = process.env.NEXT_PUBLIC_SUPPORT_EMAIL || "";
+export const SUPPORT_EMAIL = process.env.NEXT_PUBLIC_SUPPORT_EMAIL || "jateen1906@gmail.com";
 
 export const APP_NAME = "CrashAI";
 export const APP_TAGLINE = "Security testing for AI agents";
