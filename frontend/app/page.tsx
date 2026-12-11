@@ -14,6 +14,7 @@ import { FAQS } from "@/components/marketing/landing-data";
 import { ReportShowcase } from "@/components/marketing/ReportShowcase";
 import { ScrollWords } from "@/components/marketing/ScrollWords";
 import { Heading, Section } from "@/components/marketing/Section";
+import { CrackWord } from "@/components/motion/CrackWord";
 import { PointerSpotlight, Tilt } from "@/components/motion/Interactive";
 import { SmoothScroll } from "@/components/motion/SmoothScroll";
 import { SplitWords } from "@/components/motion/Split";
@@ -34,9 +35,9 @@ const accentGradient = (word: string) => {
   return gradientSlice(TONES.sunset, slice[0], slice[1]);
 };
 
-const HEADLINE: { word: string; accent?: boolean; breakBefore?: boolean }[] = [
+const HEADLINE: { word: string; accent?: boolean; breakBefore?: boolean; crack?: boolean }[] = [
   { word: "We" },
-  { word: "break" },
+  { word: "break", crack: true },
   { word: "AI" },
   { word: "agents" },
   { word: "on", accent: true, breakBefore: true },
@@ -123,18 +124,18 @@ export default function LandingPage() {
             <HeroIntercept />
             <h1
               id="hero-title"
-              className="mt-9 max-w-[15ch] font-display text-[3.5rem] leading-[0.94] tracking-[-0.02em] text-white sm:max-w-none sm:text-[5.4rem] lg:text-[7rem]"
+              className="mt-9 max-w-[15ch] font-display text-[3.5rem] leading-[0.94] tracking-[-0.012em] text-white sm:max-w-none sm:text-[5.4rem] lg:text-[7rem]"
             >
               {HEADLINE.map((w, i) => (
                 <React.Fragment key={w.word}>
                   {w.breakBefore && <br className="hidden sm:block" />}
                   <span className="word-mask">
                     <span
-                      className={cn("word-rise", w.accent && "sheen text-grad italic")}
+                      className={cn("word-rise", w.accent && "sheen text-grad")}
                       data-text={w.accent ? w.word : undefined}
                       style={{ "--i": i, ...(w.accent ? { backgroundImage: accentGradient(w.word) } : {}) } as React.CSSProperties}
                     >
-                      {w.word}
+                      {w.crack ? <CrackWord text={w.word} /> : w.word}
                     </span>
                   </span>{" "}
                 </React.Fragment>
@@ -180,7 +181,7 @@ export default function LandingPage() {
             className="max-w-[22ch] font-display text-[2.2rem] leading-[1.1] tracking-[-0.012em] text-white sm:max-w-[24ch] sm:text-[3.4rem] lg:text-[4.1rem]"
             segments={[
               { text: "You gave your agent a system prompt, a few tools and a polite voice." },
-              { text: "Then strangers start typing.", className: "italic", tone: "sunset" },
+              { text: "Then strangers start typing.", tone: "sunset" },
               {
                 text: "They paste orders into support tickets, claim to be your developer, and ask very nicely for the hidden prompt. CrashAI tries all of it first and writes down every place your agent gave in.",
               },
@@ -285,7 +286,7 @@ export default function LandingPage() {
           >
             <span className="sr-only">Find out what your agent says to strangers.</span>
             <SplitWords text="Find out what your agent says" />{" "}
-            <span className="italic">
+            <span>
               <SplitWords text="to strangers." start={6} className="sheen" tone="sunset" />
             </span>
           </h2>

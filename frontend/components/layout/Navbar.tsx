@@ -8,6 +8,7 @@ import { useAuth } from "@/lib/auth";
 import { cn } from "@/lib/utils";
 import { Button, ButtonLink } from "@/components/ui/Button";
 import { Logo } from "@/components/layout/Logo";
+import { ScrambleText } from "@/components/motion/ScrambleText";
 
 interface NavItem {
   href: string;
@@ -186,7 +187,7 @@ export function Navbar() {
                   isActive(pathname, link.href) ? "bg-white/[0.07] text-white" : "text-slate-400 hover:text-white",
                 )}
               >
-                {link.label}
+                <ScrambleText text={link.label} />
               </Link>
             ))}
           </div>

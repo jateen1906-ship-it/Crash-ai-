@@ -1,21 +1,17 @@
 import type { Metadata, Viewport } from "next";
-import { Instrument_Sans, Instrument_Serif, JetBrains_Mono } from "next/font/google";
+import { Bricolage_Grotesque, IBM_Plex_Mono, IBM_Plex_Sans } from "next/font/google";
 import "./globals.css";
 import { Navbar } from "@/components/layout/Navbar";
 import { Footer } from "@/components/layout/Footer";
 import { Providers } from "@/components/layout/Providers";
 import { RevealRoot } from "@/components/motion/RevealRoot";
+import { CursorHalo } from "@/components/motion/CursorHalo";
 import { APP_NAME, SITE_DESCRIPTION, SITE_TITLE, SITE_URL } from "@/lib/constants";
 
-const instrumentSans = Instrument_Sans({ subsets: ["latin"], variable: "--font-instrument-sans", display: "swap" });
-const instrumentSerif = Instrument_Serif({
-  subsets: ["latin"],
-  weight: "400",
-  style: ["normal", "italic"],
-  variable: "--font-instrument-serif",
-  display: "swap",
-});
-const jetbrainsMono = JetBrains_Mono({ subsets: ["latin"], variable: "--font-jetbrains-mono", display: "swap" });
+// Display: a variable grotesque, set condensed for headlines. Text: IBM Plex Sans. Code: IBM Plex Mono.
+const display = Bricolage_Grotesque({ subsets: ["latin"], axes: ["opsz", "wdth"], variable: "--font-heading", display: "swap" });
+const body = IBM_Plex_Sans({ subsets: ["latin"], axes: ["wdth"], style: ["normal", "italic"], variable: "--font-body", display: "swap" });
+const code = IBM_Plex_Mono({ subsets: ["latin"], weight: ["400", "500"], variable: "--font-code", display: "swap" });
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
@@ -63,7 +59,7 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <html lang="en" className={`${instrumentSans.variable} ${instrumentSerif.variable} ${jetbrainsMono.variable}`}>
+    <html lang="en" className={`${display.variable} ${body.variable} ${code.variable}`}>
       <body className="flex min-h-screen flex-col font-sans antialiased">
         <a
           href="#main"
@@ -78,6 +74,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
           </main>
           <Footer />
           <RevealRoot />
+          <CursorHalo />
         </Providers>
       </body>
     </html>

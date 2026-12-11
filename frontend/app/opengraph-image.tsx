@@ -7,10 +7,11 @@ export const size = { width: 1200, height: 630 };
 export const contentType = "image/png";
 
 const HEADLINE = "We break AI agents";
-const HEADLINE_ITALIC = "on purpose.";
+const HEADLINE_ACCENT = "on purpose.";
 const SUBLINE = "Security testing for AI agents. Every failure comes with the exact prompt, the reply and a fix.";
 
-type OgFont = { name: string; data: ArrayBuffer; weight: 400 | 500; style: "normal" | "italic" };
+type OgWeight = 400 | 500 | 600;
+type OgFont = { name: string; data: ArrayBuffer; weight: OgWeight; style: "normal" };
 
 /**
  * Fetches only the glyphs we draw, as TTF (the image renderer can't read woff2).
@@ -33,8 +34,8 @@ async function loadGoogleFont(family: string, axes: string, text: string): Promi
         return {
           name: family,
           data: await fontResponse.arrayBuffer(),
-          weight: Number(face.match(/font-weight:\s*(\d+)/)?.[1] ?? 400) >= 500 ? 500 : 400,
-          style: /font-style:\s*italic/.test(face) ? "italic" : "normal",
+          weight: snapWeight(Number(face.match(/font-weight:\s*(\d+)/)?.[1] ?? 400)),
+          style: "normal",
         };
       }),
     );
@@ -44,17 +45,23 @@ async function loadGoogleFont(family: string, axes: string, text: string): Promi
   }
 }
 
+function snapWeight(w: number): OgWeight {
+  if (w >= 600) return 600;
+  return w >= 500 ? 500 : 400;
+}
+
 export default async function OpengraphImage() {
   const host = new URL(SITE_URL).host;
   const labels = FAMILIES.map((family) => ({ text: family.name.toUpperCase(), accent: family.accent }));
 
-  const [serif, sans] = await Promise.all([
-    loadGoogleFont("Instrument Serif", "ital@0;1", HEADLINE + HEADLINE_ITALIC),
-    loadGoogleFont("Instrument Sans", "wght@400;500", ["CrashAI", SUBLINE, host, ...labels.map((label) => label.text)].join("")),
+  const [display, sans] = await Promise.all([
+    // Condensed, as on the site: width 75, optical size 96.
+    loadGoogleFont("Bricolage Grotesque", "opsz,wdth,wght@96,75,600", HEADLINE + HEADLINE_ACCENT),
+    loadGoogleFont("IBM Plex Sans", "wght@400;500", ["CrashAI", SUBLINE, host, ...labels.map((label) => label.text)].join("")),
   ]);
-  const fonts = [...serif, ...sans];
-  // The fallback font is much wider than the serif, so the headline shrinks to stay on two lines.
-  const headlineSize = serif.length > 0 ? 118 : 80;
+  const fonts = [...display, ...sans];
+  // The fallback font is much wider than the condensed display face, so the headline shrinks to stay on two lines.
+  const headlineSize = display.length > 0 ? 116 : 80;
 
   const layer = { position: "absolute", top: 0, left: 0, width: 1200, height: 630, display: "flex" } as const;
 
@@ -68,13 +75,15 @@ export default async function OpengraphImage() {
           position: "relative",
           backgroundColor: "#07080c",
           color: "#f4f5f7",
-          fontFamily: "Instrument Sans",
+          fontFamily: "IBM Plex Sans",
         }}
       >
         {/* Light: a hot ember source on the right, a cool azure wash from the top left. */}
         <div style={{ ...layer, backgroundImage: "radial-gradient(ellipse 860px 600px at 96% 14%, rgba(255,98,54,0.42), rgba(7,8,12,0) 72%)" }} />
         <div style={{ ...layer, backgroundImage: "radial-gradient(ellipse 420px 280px at 92% 12%, rgba(255,160,127,0.38), rgba(7,8,12,0) 70%)" }} />
-        <div style={{ ...layer, backgroundImage: "radial-gradient(ellipse 780px 440px at 0% 0%, rgba(96,160,255,0.2), rgba(7,8,12,0) 70%)" }} />
+        <div style={{ ...layer, backgroundImage: "radial-gradient(ellipse 780px 440px at 0% 0%, rgba(111,155,255,0.22), rgba(7,8,12,0) 70%)" }} />
+        <div style={{ ...layer, backgroundImage: "radial-gradient(ellipse 620px 420px at 70% 108%, rgba(196,123,255,0.24), rgba(7,8,12,0) 70%)" }} />
+        <div style={{ ...layer, backgroundImage: "radial-gradient(ellipse 520px 360px at 18% 110%, rgba(255,93,143,0.16), rgba(7,8,12,0) 70%)" }} />
 
         <div
           style={{
@@ -119,14 +128,25 @@ export default async function OpengraphImage() {
               style={{
                 display: "flex",
                 flexDirection: "column",
-                fontFamily: "Instrument Serif",
+                fontFamily: "Bricolage Grotesque",
+                fontWeight: 600,
                 fontSize: headlineSize,
                 lineHeight: 1,
-                letterSpacing: -1.5,
+                letterSpacing: -2.5,
               }}
             >
               <div style={{ display: "flex" }}>{HEADLINE}</div>
-              <div style={{ display: "flex", fontStyle: "italic", color: "#ffa07f" }}>{HEADLINE_ITALIC}</div>
+              <div
+                style={{
+                  display: "flex",
+                  alignSelf: "flex-start",
+                  color: "transparent",
+                  backgroundImage: "linear-gradient(90deg, #f6c35b 0%, #ff8a5c 35%, #ff5d8f 70%, #c47bff 100%)",
+                  backgroundClip: "text",
+                }}
+              >
+                {HEADLINE_ACCENT}
+              </div>
             </div>
             <div style={{ display: "flex", marginTop: 30, maxWidth: 700, fontSize: 26, lineHeight: 1.4, color: "#9aa3b5" }}>
               {SUBLINE}
@@ -140,7 +160,7 @@ export default async function OpengraphImage() {
                 height: 1,
                 width: "100%",
                 backgroundImage:
-                  "linear-gradient(90deg, rgba(255,127,85,0.7) 0%, rgba(255,255,255,0.09) 40%, rgba(255,255,255,0.09) 100%)",
+                  "linear-gradient(90deg, rgba(246,195,91,0.75) 0%, rgba(255,93,143,0.6) 22%, rgba(196,123,255,0.4) 42%, rgba(255,255,255,0.09) 62%, rgba(255,255,255,0.09) 100%)",
               }}
             />
             <div style={{ display: "flex", marginTop: 24, gap: 34 }}>

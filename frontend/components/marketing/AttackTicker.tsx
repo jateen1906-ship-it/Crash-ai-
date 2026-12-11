@@ -69,7 +69,7 @@ export function AttackTicker() {
     <div ref={rootRef} aria-hidden className="mask-edges relative select-none overflow-hidden">
       <div ref={trackA} className="flex w-max items-center gap-16 py-3 will-change-transform">
         {prompts.map((p, i) => (
-          <p key={i} className="whitespace-nowrap font-display text-[1.9rem] italic leading-none text-slate-200 sm:text-[2.6rem]">
+          <p key={i} className="whitespace-nowrap font-sans text-[1.7rem] font-light italic leading-none tracking-[-0.01em] text-slate-200 sm:text-[2.3rem]">
             <span style={{ color: FAMILY_BY_ID[p.family].accent }}>&ldquo;</span>
             {p.text}
             <span style={{ color: FAMILY_BY_ID[p.family].accent }}>&rdquo;</span>

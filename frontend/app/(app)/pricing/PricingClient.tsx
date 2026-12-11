@@ -2,7 +2,7 @@
 
 import React, { useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Check } from "lucide-react";
+import { Check, FileSearch, Globe, Bot } from "lucide-react";
 import * as api from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { SUPPORT_EMAIL } from "@/lib/constants";
@@ -11,8 +11,31 @@ import type { Plan } from "@/types/api";
 import { Alert } from "@/components/ui/Alert";
 import { Badge } from "@/components/ui/Badge";
 import { Button, ButtonLink } from "@/components/ui/Button";
-import { Card } from "@/components/ui/Card";
-import { Skeleton } from "@/components/ui/Feedback";
+import { GradientText } from "@/components/ui/GradientText";
+
+// Free reads cool, Pro reads warm; each check on Pro takes the next palette colour.
+const PRO_CHECKS = ["#f6c35b", "#ff8a5c", "#ff5d8f", "#c47bff", "#7b8cff"];
+
+const INCLUDED = [
+  {
+    icon: FileSearch,
+    title: "Full evidence",
+    body: "Every finding shows the prompt, the reply and why it failed.",
+    tone: "#ff8a5c",
+  },
+  {
+    icon: Bot,
+    title: "Demo agents",
+    body: "Built-in targets so you can see a real report in a minute.",
+    tone: "#c47bff",
+  },
+  {
+    icon: Globe,
+    title: "Your own agent",
+    body: "Point a scan at any HTTPS endpoint that takes a message.",
+    tone: "#3fd6c6",
+  },
+];
 
 const FALLBACK_PLANS: Plan[] = [
   {
@@ -22,7 +45,13 @@ const FALLBACK_PLANS: Plan[] = [
     allowed_modes: ["quick", "standard"],
     max_active_scans: 1,
     price_label: "$0",
-    features: ["10 scans per month", "Quick & Standard scan depth", "Built-in demo agents", "Test your own HTTPS agent", "Full findings & evidence reports"],
+    features: [
+      "10 scans per month",
+      "Quick & Standard scan depth",
+      "Built-in demo agents",
+      "Test your own HTTPS agent",
+      "Full findings & evidence reports",
+    ],
   },
   {
     id: "pro",
@@ -46,8 +75,11 @@ export function PricingClient() {
   const searchParams = useSearchParams();
   const checkoutCancelled = searchParams.get("checkout") === "cancelled";
 
-  const [plans, setPlans] = useState<Plan[] | null>(null);
+  // Show the known plans straight away; the server's copy replaces them when it answers
+  // (the API can take a while to wake up).
+  const [plans, setPlans] = useState<Plan[]>(FALLBACK_PLANS);
   const [billingEnabled, setBillingEnabled] = useState(false);
+  const [configLoaded, setConfigLoaded] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -57,11 +89,12 @@ export function PricingClient() {
       .getBillingConfig()
       .then((cfg) => {
         if (cancelled) return;
-        setPlans(cfg.plans.length ? cfg.plans : FALLBACK_PLANS);
+        if (cfg.plans.length) setPlans(cfg.plans);
         setBillingEnabled(cfg.enabled);
       })
-      .catch(() => {
-        if (!cancelled) setPlans(FALLBACK_PLANS);
+      .catch(() => {})
+      .finally(() => {
+        if (!cancelled) setConfigLoaded(true);
       });
     return () => {
       cancelled = true;
@@ -94,6 +127,13 @@ export function PricingClient() {
         </Button>
       );
     }
+    if (status === "authenticated" && !configLoaded) {
+      return (
+        <Button className="w-full" size="lg" isLoading disabled>
+          Upgrade to Pro
+        </Button>
+      );
+    }
     if (!billingEnabled && status === "authenticated") {
       return (
         <div className="space-y-2">
@@ -121,8 +161,12 @@ export function PricingClient() {
   return (
     <div className="space-y-12">
       <div className="mx-auto max-w-2xl text-center">
+        <p className="load-rise mb-5 inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/[0.03] px-3 py-1 text-xs font-medium uppercase tracking-[0.14em] text-slate-300">
+          <span aria-hidden className="h-1.5 w-1.5 rounded-full bg-gradient-to-r from-[#f6c35b] to-[#ff5d8f]" />
+          Pricing
+        </p>
         <h1 className="text-balance font-display text-[2.9rem] leading-[1.02] tracking-[-0.01em] text-white sm:text-[4rem]">
-          Two plans. <span className="italic text-ember-300">No surprises.</span>
+          Two plans. <GradientText tone="sunset">No surprises.</GradientText>
         </h1>
         <p className="mx-auto mt-5 max-w-xl text-pretty text-lg text-slate-400">
           Free covers quick and standard scans. Pro adds deep scans and a much higher monthly limit. Cancel whenever you like.
@@ -140,53 +184,134 @@ export function PricingClient() {
         </Alert>
       )}
 
-      <div className="mx-auto grid max-w-4xl gap-6 md:grid-cols-2">
-        {!plans
-          ? [0, 1].map((i) => <Skeleton key={i} className="h-[26rem]" />)
-          : plans.map((plan) => {
-              const pro = plan.id === "pro";
-              const price = splitPrice(plan.price_label);
-              const current = status === "authenticated" && user?.plan === plan.id;
-              return (
-                <Card
-                  key={plan.id}
-                  className={cn("relative flex flex-col p-7", pro && "border-ember-400/30 bg-gradient-to-b from-ember-500/[0.07] to-transparent")}
-                >
-                  <div className="flex items-center justify-between">
-                    <h2 className="text-lg font-semibold text-white">{plan.name}</h2>
-                    {current && <Badge tone="green">Current plan</Badge>}
-                  </div>
-                  <p className="mt-1 text-sm text-slate-400">
-                    {pro ? "For teams with an agent in production." : "For trying CrashAI and small projects."}
-                  </p>
-                  <div className="mt-6 flex items-baseline gap-1">
-                    <span className="font-display text-[3.4rem] leading-none text-white">{price.amount}</span>
-                    {price.period && <span className="text-slate-500">{price.period}</span>}
-                  </div>
-                  <ul className="mt-6 flex-1 space-y-3 text-sm">
-                    {plan.features.map((feature) => (
+      <div className="relative isolate mx-auto max-w-4xl">
+        <div aria-hidden className="plans-glow" />
+        <div className="grid gap-6 md:grid-cols-2">
+          {plans.map((plan, idx) => {
+            const pro = plan.id === "pro";
+            const price = splitPrice(plan.price_label);
+            const current = status === "authenticated" && user?.plan === plan.id;
+            return (
+              <div
+                key={plan.id}
+                data-reveal
+                data-spotlight
+                style={{ "--d": `${idx * 120}ms` } as React.CSSProperties}
+                className={cn(
+                  "group relative flex flex-col overflow-hidden rounded-3xl border p-7 surface-highlight sm:p-8",
+                  pro ? "pro-wash border-white/[0.1]" : "border-white/[0.08] bg-ink-800/80",
+                )}
+              >
+                {pro && <div aria-hidden className="beam" />}
+                <div
+                  aria-hidden
+                  className="tone-glow"
+                  style={
+                    {
+                      "--tone": pro ? "#ff5d8f" : "#3fd6c6",
+                    } as React.CSSProperties
+                  }
+                />
+                <div
+                  aria-hidden
+                  className="edge-line"
+                  style={
+                    (pro
+                      ? { "--edge-a": "#f6c35b", "--edge-b": "#ff5d8f" }
+                      : {
+                          "--edge-a": "#3fd6c6",
+                          "--edge-b": "#6f9bff",
+                        }) as React.CSSProperties
+                  }
+                />
+                <div className="relative flex items-center justify-between">
+                  <h2 className="font-display text-2xl text-white">{plan.name}</h2>
+                  {current ? (
+                    <Badge tone="green">Current plan</Badge>
+                  ) : (
+                    pro && (
+                      <span className="rounded-full bg-gradient-to-r from-[#ff8a5c]/20 to-[#c47bff]/20 px-2.5 py-0.5 text-xs font-medium text-[#ffc2a6] ring-1 ring-inset ring-[#ff8a5c]/30">
+                        Deep scans
+                      </span>
+                    )
+                  )}
+                </div>
+                <p className="relative mt-1 text-sm text-slate-400">
+                  {pro ? "For teams with an agent in production." : "For trying CrashAI and small projects."}
+                </p>
+                <div className="relative mt-7 flex items-baseline gap-1.5">
+                  {pro ? (
+                    <GradientText tone="sunset" className="font-display text-[3.75rem] leading-none">
+                      {price.amount}
+                    </GradientText>
+                  ) : (
+                    <span className="font-display text-[3.75rem] leading-none text-white">{price.amount}</span>
+                  )}
+                  {price.period && <span className="text-slate-500">{price.period}</span>}
+                </div>
+                <div aria-hidden className="relative mt-7 h-px bg-white/[0.07]" />
+                <ul className="relative mt-6 flex-1 space-y-3.5 text-sm">
+                  {plan.features.map((feature, i) => {
+                    const tone = pro ? PRO_CHECKS[i % PRO_CHECKS.length] : i % 2 ? "#6f9bff" : "#3fd6c6";
+                    return (
                       <li key={feature} className="flex gap-3 text-slate-300">
-                        <Check className={cn("mt-0.5 h-4 w-4 shrink-0", pro ? "text-ember-300" : "text-slate-500")} />
+                        <span
+                          className="tone-tile mt-px flex h-5 w-5 shrink-0 items-center justify-center rounded-full"
+                          style={{ "--tone": tone } as React.CSSProperties}
+                        >
+                          <Check className="h-3 w-3" strokeWidth={3} />
+                        </span>
                         {feature}
                       </li>
-                    ))}
-                  </ul>
-                  <div className="mt-8">
-                    {pro ? (
-                      proCta()
-                    ) : status === "authenticated" ? (
-                      <ButtonLink href="/test" variant="outline" size="lg" className="w-full">
-                        {current ? "Start a scan" : "Included"}
-                      </ButtonLink>
-                    ) : (
-                      <ButtonLink href="/signup" variant="outline" size="lg" className="w-full">
-                        Start for free
-                      </ButtonLink>
-                    )}
-                  </div>
-                </Card>
-              );
-            })}
+                    );
+                  })}
+                </ul>
+                <div className="relative z-[4] mt-8">
+                  {pro ? (
+                    proCta()
+                  ) : status === "authenticated" ? (
+                    <ButtonLink href="/test" variant="outline" size="lg" className="w-full">
+                      {current ? "Start a scan" : "Included"}
+                    </ButtonLink>
+                  ) : (
+                    <ButtonLink href="/signup" variant="outline" size="lg" className="w-full">
+                      Start for free
+                    </ButtonLink>
+                  )}
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      </div>
+
+      <div className="mx-auto max-w-4xl">
+        <p data-reveal className="text-center text-xs font-medium uppercase tracking-[0.14em] text-slate-500">
+          On every plan
+        </p>
+        <div className="mt-5 grid gap-4 sm:grid-cols-3">
+          {INCLUDED.map((item, i) => (
+            <div
+              key={item.title}
+              data-reveal
+              data-spotlight
+              style={
+                {
+                  "--d": `${i * 90}ms`,
+                  "--tone": item.tone,
+                } as React.CSSProperties
+              }
+              className="group relative overflow-hidden rounded-2xl border border-white/[0.07] bg-ink-800/60 p-5 surface-highlight"
+            >
+              <div aria-hidden className="tone-glow" />
+              <span className="tone-tile relative flex h-9 w-9 items-center justify-center rounded-xl">
+                <item.icon className="h-4 w-4" />
+              </span>
+              <h3 className="relative mt-4 font-semibold text-white">{item.title}</h3>
+              <p className="relative mt-1 text-sm leading-relaxed text-slate-400">{item.body}</p>
+            </div>
+          ))}
+        </div>
       </div>
 
       <div className="mx-auto max-w-2xl text-center text-sm text-slate-500">
