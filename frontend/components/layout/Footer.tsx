@@ -2,6 +2,7 @@ import React from "react";
 import Link from "next/link";
 import { Logo } from "@/components/layout/Logo";
 import { SUPPORT_EMAIL } from "@/lib/constants";
+import { colorAt, TONES } from "@/components/marketing/palette";
 
 const columns: { title: string; links: { href: string; label: string }[] }[] = [
   {
@@ -34,7 +35,8 @@ const columns: { title: string; links: { href: string; label: string }[] }[] = [
 export function Footer() {
   const year = new Date().getFullYear();
   return (
-    <footer className="no-print relative overflow-hidden border-t border-white/[0.06] bg-ink-950/60">
+    <footer className="no-print relative overflow-hidden bg-ink-950/60">
+      <div aria-hidden className="dusk-line absolute inset-x-0 top-0 opacity-50" />
       <div className="mx-auto max-w-6xl px-5 pt-16 sm:px-8 sm:pt-20">
         <div className="grid grid-cols-2 gap-x-8 gap-y-12 md:grid-cols-[1.7fr_1fr_1fr_1fr]">
           <div className="col-span-2 md:col-span-1">
@@ -76,7 +78,7 @@ export function Footer() {
         className="footer-mark pointer-events-none mx-auto mt-6 max-w-6xl select-none px-3 font-display leading-[0.8] tracking-[-0.045em] sm:px-6"
       >
         {Array.from("CrashAI").map((char, i) => (
-          <span key={i} className="sw fm-char" style={{ "--wi": i } as React.CSSProperties}>
+          <span key={i} className="sw fm-char" style={{ "--wi": i, "--fc": colorAt(TONES.dusk, i / 6) } as React.CSSProperties}>
             {char}
           </span>
         ))}

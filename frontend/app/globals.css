@@ -47,6 +47,12 @@
   --color-ember-800: #9c2c10;
   --color-ember-900: #7e2811;
 
+  /* The "dusk" accents used across the landing page (see components/marketing/palette.ts). */
+  --color-gold-400: #f6c35b;
+  --color-bloom-400: #ff5d8f;
+  --color-orchid-400: #c47bff;
+  --color-tide-400: #3fd6c6;
+
   /* Slightly brighter muted text so small labels meet WCAG AA on ink surfaces. */
   --color-slate-500: #77839a;
 
@@ -132,8 +138,9 @@ html {
   background-color: var(--color-ink-900);
 }
 
+/* The body stays transparent (html carries the ink colour) so the landing page's
+   fixed colour field can sit between the two. */
 body {
-  background-color: var(--color-ink-900);
   color: #e9eaef;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
@@ -240,6 +247,20 @@ html.lenis body {
 .light-hero .light-horizon {
   display: none;
 }
+/* Where the warm and cool light cross, the sky turns rose and orchid. */
+.light-hero .light-bloom {
+  background:
+    radial-gradient(30% 26% at 54% 8%, rgb(196 123 255 / 0.2), transparent 72%),
+    radial-gradient(26% 24% at 70% 30%, rgb(255 93 143 / 0.16), transparent 72%),
+    radial-gradient(22% 18% at 36% 2%, rgb(123 140 255 / 0.16), transparent 72%),
+    radial-gradient(18% 16% at 96% 70%, rgb(246 195 91 / 0.14), transparent 72%);
+}
+.light-cta .light-bloom {
+  background:
+    radial-gradient(34% 46% at 50% 108%, rgb(196 123 255 / 0.22), transparent 72%),
+    radial-gradient(24% 40% at 70% 104%, rgb(255 93 143 / 0.2), transparent 72%),
+    radial-gradient(20% 30% at 30% 104%, rgb(63 214 198 / 0.12), transparent 72%);
+}
 
 .light-rays {
   mix-blend-mode: screen;
@@ -250,20 +271,20 @@ html.lenis body {
   background: conic-gradient(
     from 196deg at 94% -6%,
     transparent 0deg,
-    rgb(255 136 96 / 0.15) 2.5deg,
+    rgb(255 136 96 / 0.17) 2.5deg,
     transparent 6deg,
     transparent 10deg,
-    rgb(255 136 96 / 0.09) 12deg,
+    rgb(246 195 91 / 0.12) 12deg,
     transparent 14.5deg,
-    rgb(255 136 96 / 0.18) 19deg,
+    rgb(255 120 140 / 0.18) 19deg,
     transparent 25deg,
     transparent 31deg,
-    rgb(255 136 96 / 0.07) 33.5deg,
+    rgb(196 123 255 / 0.1) 33.5deg,
     transparent 36deg,
-    rgb(255 136 96 / 0.12) 41deg,
+    rgb(255 136 96 / 0.13) 41deg,
     transparent 48deg,
     transparent 54deg,
-    rgb(255 136 96 / 0.06) 57deg,
+    rgb(255 93 143 / 0.08) 57deg,
     transparent 61deg
   );
   mask-image: radial-gradient(95% 80% at 94% 0%, #000 10%, transparent 80%);
@@ -274,12 +295,12 @@ html.lenis body {
   background: conic-gradient(
     from 112deg at 4% -6%,
     transparent 0deg,
-    rgb(110 168 255 / 0.1) 3deg,
+    rgb(110 168 255 / 0.13) 3deg,
     transparent 7deg,
     transparent 12deg,
-    rgb(110 168 255 / 0.07) 14deg,
+    rgb(63 214 198 / 0.08) 14deg,
     transparent 17deg,
-    rgb(110 168 255 / 0.12) 23deg,
+    rgb(150 140 255 / 0.13) 23deg,
     transparent 30deg,
     transparent 36deg,
     rgb(110 168 255 / 0.05) 39deg,
@@ -353,10 +374,13 @@ html.lenis body {
   height: 26%;
   background: linear-gradient(to bottom, transparent, var(--color-ink-900));
 }
+/* The closing light fades in from transparent, so the colour field above shows through. */
+.light-cta {
+  mask-image: linear-gradient(to bottom, transparent, #000 45%);
+  -webkit-mask-image: linear-gradient(to bottom, transparent, #000 45%);
+}
 .light-cta .light-fade {
-  bottom: auto;
-  height: 40%;
-  background: linear-gradient(to top, transparent, var(--color-ink-900));
+  display: none;
 }
 
 /* ---------------------------------------------------------------------------
@@ -377,6 +401,151 @@ html.lenis body {
   background: linear-gradient(rgb(244 63 94 / 0.34), rgb(244 63 94 / 0.34)) no-repeat 0 0 / 100% 100%;
   box-decoration-break: clone;
   -webkit-box-decoration-break: clone;
+}
+
+/* Text painted with a palette gradient (set inline as background-image). */
+.text-grad {
+  color: transparent;
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+  /* Room for italic overhangs and descenders, so the gradient never clips a letter. */
+  padding: 0 0.1em 0.12em 0.02em;
+  margin: 0 -0.1em -0.12em -0.02em;
+}
+
+/*
+ * A field of coloured light behind the whole landing page. Its colours change as
+ * the page scrolls: warm at the top, orchid and rose through the story, tide blues
+ * around the report, then a sunset again at the end.
+ */
+@property --a1 {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: rgb(91 140 255 / 0.16);
+}
+@property --a2 {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: rgb(255 120 80 / 0.14);
+}
+@property --a3 {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: rgb(255 93 143 / 0.1);
+}
+@property --a4 {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: rgb(196 123 255 / 0.12);
+}
+.aurora {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+  pointer-events: none;
+}
+.aurora > span {
+  position: absolute;
+  width: 62vmax;
+  height: 62vmax;
+  border-radius: 50%;
+}
+.aurora > span:nth-child(1) {
+  left: -22vmax;
+  top: -18vmax;
+  background: radial-gradient(closest-side, var(--a1), transparent);
+}
+.aurora > span:nth-child(2) {
+  right: -24vmax;
+  top: 6vh;
+  background: radial-gradient(closest-side, var(--a2), transparent);
+}
+.aurora > span:nth-child(3) {
+  left: -16vmax;
+  bottom: -26vmax;
+  background: radial-gradient(closest-side, var(--a3), transparent);
+}
+.aurora > span:nth-child(4) {
+  right: -14vmax;
+  bottom: -30vmax;
+  background: radial-gradient(closest-side, var(--a4), transparent);
+}
+@supports (animation-timeline: scroll()) {
+  .aurora {
+    animation: aurora-hues linear both;
+    animation-timeline: scroll(root);
+  }
+}
+@keyframes aurora-hues {
+  0% {
+    --a1: rgb(91 140 255 / 0.18);
+    --a2: rgb(255 120 80 / 0.16);
+    --a3: rgb(255 93 143 / 0.10);
+    --a4: rgb(196 123 255 / 0.13);
+  }
+  18% {
+    --a1: rgb(196 123 255 / 0.26);
+    --a2: rgb(255 93 143 / 0.21);
+    --a3: rgb(255 138 92 / 0.18);
+    --a4: rgb(123 140 255 / 0.18);
+  }
+  36% {
+    --a1: rgb(255 138 92 / 0.21);
+    --a2: rgb(111 155 255 / 0.26);
+    --a3: rgb(63 214 198 / 0.18);
+    --a4: rgb(196 123 255 / 0.21);
+  }
+  56% {
+    --a1: rgb(196 123 255 / 0.26);
+    --a2: rgb(246 195 91 / 0.17);
+    --a3: rgb(255 93 143 / 0.21);
+    --a4: rgb(111 155 255 / 0.21);
+  }
+  76% {
+    --a1: rgb(63 214 198 / 0.21);
+    --a2: rgb(111 155 255 / 0.26);
+    --a3: rgb(196 123 255 / 0.21);
+    --a4: rgb(246 195 91 / 0.16);
+  }
+  100% {
+    --a1: rgb(111 155 255 / 0.21);
+    --a2: rgb(255 120 80 / 0.23);
+    --a3: rgb(246 195 91 / 0.18);
+    --a4: rgb(255 93 143 / 0.21);
+  }
+}
+
+/* Light pooling behind the sample report. */
+.report-glow {
+  position: absolute;
+  inset: 8% -4% -6%;
+  pointer-events: none;
+  background:
+    radial-gradient(50% 55% at 28% 30%, rgb(246 195 91 / 0.18), transparent 70%),
+    radial-gradient(50% 55% at 76% 70%, rgb(63 214 198 / 0.16), transparent 70%),
+    radial-gradient(40% 45% at 70% 20%, rgb(196 123 255 / 0.14), transparent 70%);
+  filter: blur(50px);
+}
+
+/* A hairline in the full palette, used to cap cards and divide the footer. */
+.dusk-line {
+  height: 1px;
+  background: linear-gradient(90deg, transparent, #6f9bff 16%, #c47bff 38%, #ff5d8f 60%, #ff8a5c 78%, #f6c35b 90%, transparent);
+}
+
+/* FAQ: each question carries one palette colour in its icon. */
+.faq-item .faq-icon {
+  color: var(--tone);
+  box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--tone) 35%, transparent);
+}
+.faq-item[open] .faq-icon {
+  background: color-mix(in oklab, var(--tone) 16%, transparent);
+}
+.faq-item[open] summary {
+  color: #fff;
 }
 
 /* Words light up as the paragraph scrolls through (ScrollWords.tsx). */
@@ -404,7 +573,12 @@ html.lenis body {
 }
 .footer-mark .fm-char {
   color: transparent;
-  background: linear-gradient(to bottom, rgb(255 160 127 / 0.16), rgb(255 255 255 / 0.05) 42%, rgb(255 255 255 / 0) 82%);
+  background: linear-gradient(
+    to bottom,
+    color-mix(in oklab, var(--fc, #ffa07f) 30%, transparent),
+    color-mix(in oklab, var(--fc, #ffa07f) 8%, transparent) 46%,
+    transparent 84%
+  );
   -webkit-background-clip: text;
   background-clip: text;
 }
@@ -483,10 +657,13 @@ html.reveal-ready [data-reveal-split]:not([data-shown]) .sw {
   background: conic-gradient(
     from var(--beam-angle),
     transparent 0deg,
-    transparent 236deg,
-    rgb(96 160 255 / 0.55) 280deg,
-    rgb(255 220 205 / 0.95) 312deg,
-    rgb(255 127 85 / 0.85) 326deg,
+    transparent 200deg,
+    rgb(63 214 198 / 0.5) 236deg,
+    rgb(111 155 255 / 0.75) 262deg,
+    rgb(196 123 255 / 0.85) 286deg,
+    rgb(255 93 143 / 0.9) 308deg,
+    rgb(255 160 110 / 1) 326deg,
+    rgb(246 195 91 / 0.8) 340deg,
     transparent 360deg
   );
   -webkit-mask:
@@ -496,7 +673,7 @@ html.reveal-ready [data-reveal-split]:not([data-shown]) .sw {
   mask:
     linear-gradient(#000 0 0) content-box exclude,
     linear-gradient(#000 0 0);
-  opacity: 0.7;
+  opacity: 0.85;
 }
 
 /* Warm and cool light pooling under the console. */
@@ -505,8 +682,10 @@ html.reveal-ready [data-reveal-split]:not([data-shown]) .sw {
   inset: 14% 4% -10%;
   pointer-events: none;
   background:
-    radial-gradient(55% 65% at 74% 58%, rgb(255 98 54 / 0.3), transparent 70%),
-    radial-gradient(50% 60% at 24% 52%, rgb(59 124 255 / 0.22), transparent 70%);
+    radial-gradient(45% 60% at 80% 58%, rgb(255 110 70 / 0.32), transparent 70%),
+    radial-gradient(40% 55% at 56% 70%, rgb(255 93 143 / 0.22), transparent 70%),
+    radial-gradient(40% 55% at 38% 62%, rgb(196 123 255 / 0.22), transparent 70%),
+    radial-gradient(45% 60% at 16% 52%, rgb(59 124 255 / 0.26), transparent 70%);
   filter: blur(56px);
 }
 
@@ -637,6 +816,21 @@ html.reveal-ready [data-reveal-split]:not([data-shown]) .sw {
 
   .beam {
     animation: beam-spin 10s linear infinite;
+  }
+  .aurora > span {
+    animation: aurora-float 30s var(--ease-in-out-cubic) infinite alternate;
+  }
+  .aurora > span:nth-child(2) {
+    animation-duration: 36s;
+    animation-delay: -9s;
+  }
+  .aurora > span:nth-child(3) {
+    animation-duration: 33s;
+    animation-delay: -17s;
+  }
+  .aurora > span:nth-child(4) {
+    animation-duration: 40s;
+    animation-delay: -4s;
   }
   .console-glow {
     animation: glow-breathe 8s var(--ease-in-out-cubic) infinite alternate;
@@ -770,7 +964,7 @@ html.reveal-ready [data-reveal-split]:not([data-shown]) .sw {
       height: 2px;
       pointer-events: none;
       transform-origin: 0 50%;
-      background: linear-gradient(90deg, #3b7cff, #93c2ff 45%, #ff7f55);
+      background: linear-gradient(90deg, #6f9bff, #c47bff 35%, #ff5d8f 62%, #ff8a5c 82%, #f6c35b);
       animation: progress-grow linear both;
       animation-timeline: scroll(root);
     }
@@ -910,6 +1104,12 @@ html.reveal-ready [data-reveal-split]:not([data-shown]) .sw {
   }
   to {
     transform: translate3d(0, -90px, 0);
+  }
+}
+
+@keyframes aurora-float {
+  to {
+    transform: translate3d(7vmax, 5vmax, 0) scale(1.14);
   }
 }
 

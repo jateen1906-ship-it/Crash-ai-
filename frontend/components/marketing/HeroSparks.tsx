@@ -2,7 +2,7 @@
 
 import { useEffect, useRef } from "react";
 
-type Spark = { x: number; y: number; vx: number; vy: number; r: number; life: number; max: number; phase: number; warm: boolean };
+type Spark = { x: number; y: number; vx: number; vy: number; r: number; life: number; max: number; phase: number; warm: boolean; sprite: number };
 
 /**
  * Slow embers drifting up through the hero light. Drawn on one canvas with
@@ -32,8 +32,9 @@ export function HeroSparks({ className, density = 1 }: { className?: string; den
       g.fillRect(0, 0, 64, 64);
       return s;
     };
-    const warmSprite = sprite("rgba(255,138,92,0.9)");
-    const coolSprite = sprite("rgba(120,175,255,0.85)");
+    // Warm embers in gold, ember and rose; cool ones in azure and orchid.
+    const warmSprites = [sprite("rgba(255,138,92,0.9)"), sprite("rgba(246,195,91,0.9)"), sprite("rgba(255,93,143,0.85)")];
+    const coolSprites = [sprite("rgba(120,175,255,0.85)"), sprite("rgba(196,123,255,0.85)")];
 
     let w = 0;
     let h = 0;
@@ -42,7 +43,7 @@ export function HeroSparks({ className, density = 1 }: { className?: string; den
 
     const spawn = (initial: boolean): Spark => {
       // Most embers rise from the warm source on the right; a few cool ones on the left.
-      const warm = Math.random() < 0.8;
+      const warm = Math.random() < 0.72;
       const x = warm ? w * (0.45 + Math.random() * 0.6) : w * Math.random() * 0.4;
       const max = 9 + Math.random() * 10;
       return {
@@ -55,6 +56,7 @@ export function HeroSparks({ className, density = 1 }: { className?: string; den
         max,
         phase: Math.random() * Math.PI * 2,
         warm,
+        sprite: Math.floor(Math.random() * 6),
       };
     };
 
@@ -95,7 +97,8 @@ export function HeroSparks({ className, density = 1 }: { className?: string; den
         const twinkle = 0.75 + Math.sin(s.phase * 3.1) * 0.25;
         const size = s.r * 9;
         ctx.globalAlpha = fade * twinkle * (s.warm ? 0.85 : 0.6);
-        ctx.drawImage(s.warm ? warmSprite : coolSprite, s.x - size / 2, s.y - size / 2, size, size);
+        const set = s.warm ? warmSprites : coolSprites;
+        ctx.drawImage(set[s.sprite % set.length], s.x - size / 2, s.y - size / 2, size, size);
       }
       ctx.globalAlpha = 1;
       raf = requestAnimationFrame(frame);

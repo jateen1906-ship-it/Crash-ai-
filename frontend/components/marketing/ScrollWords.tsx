@@ -3,8 +3,9 @@
 import React, { useEffect, useRef } from "react";
 import { useInView } from "@/components/motion/hooks";
 import { cn } from "@/lib/utils";
+import { gradientSlice, TONES, wordSlices, type Tone } from "@/components/marketing/palette";
 
-type Segment = { text: string; className?: string };
+type Segment = { text: string; className?: string; tone?: Tone };
 
 /**
  * A paragraph whose words light up one after another as it scrolls through the
@@ -46,23 +47,35 @@ export function ScrollWords({ segments, className }: { segments: Segment[]; clas
 
   return (
     <p ref={ref} className={cn("scroll-words", className)} style={{ "--n": total, "--p": 1 } as React.CSSProperties}>
-      {segments.map((segment, si) => (
+      {segments.map((segment, si) => {
+        const words = segment.text.trim().split(/\s+/);
+        const slices = segment.tone ? wordSlices(words) : null;
+        return (
         <span key={si} className={segment.className}>
-          {segment.text
-            .trim()
-            .split(/\s+/)
+          {words
             .map((word, wi) => {
               const i = index++;
+              const tone = segment.tone;
               return (
                 <React.Fragment key={wi}>
-                  <span data-w="" style={{ "--i": i } as React.CSSProperties}>
+                  <span
+                    data-w=""
+                    className={tone ? "text-grad" : undefined}
+                    style={
+                      {
+                        "--i": i,
+                        ...(tone && slices ? { backgroundImage: gradientSlice(TONES[tone], slices[wi][0], slices[wi][1]) } : {}),
+                      } as React.CSSProperties
+                    }
+                  >
                     {word}
                   </span>{" "}
                 </React.Fragment>
               );
             })}
         </span>
-      ))}
+        );
+      })}
     </p>
   );
 }

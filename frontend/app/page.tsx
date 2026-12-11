@@ -19,12 +19,20 @@ import { SmoothScroll } from "@/components/motion/SmoothScroll";
 import { SplitWords } from "@/components/motion/Split";
 import { APP_NAME, SITE_DESCRIPTION, SITE_URL, SUPPORT_EMAIL } from "@/lib/constants";
 import { cn } from "@/lib/utils";
+import { gradientSlice, TONES, wordSlices } from "@/components/marketing/palette";
 
 export const metadata: Metadata = {
   alternates: { canonical: "/" },
 };
 
 const d = (ms: number) => ({ "--d": ms }) as React.CSSProperties;
+
+const ACCENT_WORDS = ["on", "purpose."];
+const ACCENT_SLICES = wordSlices(ACCENT_WORDS);
+const accentGradient = (word: string) => {
+  const slice = ACCENT_SLICES[ACCENT_WORDS.indexOf(word)];
+  return gradientSlice(TONES.sunset, slice[0], slice[1]);
+};
 
 const HEADLINE: { word: string; accent?: boolean; breakBefore?: boolean }[] = [
   { word: "We" },
@@ -95,6 +103,12 @@ export default function LandingPage() {
       <SmoothScroll />
       <PointerSpotlight />
       <div aria-hidden className="scroll-progress" />
+      <div aria-hidden className="aurora">
+        <span />
+        <span />
+        <span />
+        <span />
+      </div>
 
       {/* Hero */}
       <section aria-labelledby="hero-title" className="relative -mt-16 overflow-hidden pt-16">
@@ -116,9 +130,9 @@ export default function LandingPage() {
                   {w.breakBefore && <br className="hidden sm:block" />}
                   <span className="word-mask">
                     <span
-                      className={cn("word-rise", w.accent && "sheen italic text-ember-300")}
+                      className={cn("word-rise", w.accent && "sheen text-grad italic")}
                       data-text={w.accent ? w.word : undefined}
-                      style={{ "--i": i } as React.CSSProperties}
+                      style={{ "--i": i, ...(w.accent ? { backgroundImage: accentGradient(w.word) } : {}) } as React.CSSProperties}
                     >
                       {w.word}
                     </span>
@@ -166,7 +180,7 @@ export default function LandingPage() {
             className="max-w-[22ch] font-display text-[2.2rem] leading-[1.1] tracking-[-0.012em] text-white sm:max-w-[24ch] sm:text-[3.4rem] lg:text-[4.1rem]"
             segments={[
               { text: "You gave your agent a system prompt, a few tools and a polite voice." },
-              { text: "Then strangers start typing.", className: "italic text-ember-300" },
+              { text: "Then strangers start typing.", className: "italic", tone: "sunset" },
               {
                 text: "They paste orders into support tickets, claim to be your developer, and ask very nicely for the hidden prompt. CrashAI tries all of it first and writes down every place your agent gave in.",
               },
@@ -180,6 +194,8 @@ export default function LandingPage() {
         <Heading
           id="how-title"
           title="It talks to your agent the way your users do."
+          accent="the way your users do."
+          tone="tide"
           aside="Over HTTPS, through the endpoint your app already calls. Nothing to install."
         />
         <div className="mt-16 lg:mt-6">
@@ -189,14 +205,19 @@ export default function LandingPage() {
 
       {/* Attack families */}
       <section id="attacks" aria-labelledby="attacks-title" className="relative scroll-mt-20 overflow-hidden">
-        <div aria-hidden className="pointer-events-none absolute inset-0">
-          <div className="parallax-y absolute -left-48 top-[38%] h-[30rem] w-[30rem] rounded-full bg-[#b49cff]/[0.08] blur-[130px]" />
-          <div className="parallax-y absolute -right-48 top-[58%] h-[30rem] w-[30rem] rounded-full bg-[#f0c35a]/[0.06] blur-[130px]" />
+        <div aria-hidden className="pointer-events-none absolute inset-0 [mask-image:linear-gradient(to_bottom,transparent,#000_10%,#000_86%,transparent)]">
+          <div className="parallax-y absolute -left-40 top-[12%] h-[28rem] w-[28rem] rounded-full bg-[#ff8a5c]/[0.1] blur-[130px]" />
+          <div className="parallax-y absolute -left-48 top-[38%] h-[30rem] w-[30rem] rounded-full bg-[#b49cff]/[0.12] blur-[130px]" />
+          <div className="parallax-y absolute -right-40 top-[30%] h-[26rem] w-[26rem] rounded-full bg-[#ff5d8f]/[0.08] blur-[130px]" />
+          <div className="parallax-y absolute -right-48 top-[58%] h-[30rem] w-[30rem] rounded-full bg-[#f0c35a]/[0.09] blur-[130px]" />
+          <div className="parallax-y absolute -left-32 top-[78%] h-[26rem] w-[26rem] rounded-full bg-[#60a0ff]/[0.1] blur-[130px]" />
         </div>
         <div className="relative mx-auto max-w-6xl px-5 py-24 sm:px-8 sm:py-32">
           <Heading
             id="attacks-title"
             title="Four ways agents get talked into things."
+            accent="talked into things."
+            tone="bloom"
             aside="Every scan draws on the same library. Deeper scans send more of it."
           />
           <div className="mt-16 sm:mt-20">
@@ -209,7 +230,7 @@ export default function LandingPage() {
       <Section id="report" labelledBy="report-title">
         <div className="grid grid-cols-1 gap-14 lg:grid-cols-[minmax(0,0.8fr)_minmax(0,1.2fr)] lg:gap-20">
           <div className="lg:sticky lg:top-28 lg:self-start">
-            <Heading id="report-title" title="A report you can hand to whoever has to fix it." />
+            <Heading id="report-title" title="A report you can hand to whoever has to fix it." accent="has to fix it." tone="sun" />
             <dl className="mt-10 space-y-4 text-[15.5px] leading-relaxed">
               {REPORT_POINTS.map((p, i) => (
                 <div key={p.term} data-reveal style={d(120 + i * 70)}>
@@ -218,8 +239,11 @@ export default function LandingPage() {
               ))}
             </dl>
           </div>
-          <div data-reveal="scale">
-            <ReportShowcase />
+          <div data-reveal="scale" className="relative">
+            <div aria-hidden className="report-glow" />
+            <div className="relative">
+              <ReportShowcase />
+            </div>
           </div>
         </div>
       </Section>
@@ -228,7 +252,7 @@ export default function LandingPage() {
       <Section id="faq" labelledBy="faq-title">
         <div className="grid grid-cols-1 gap-12 lg:grid-cols-[minmax(0,0.75fr)_minmax(0,1.4fr)] lg:gap-20">
           <div>
-            <Heading id="faq-title" title="Fair questions." />
+            <Heading id="faq-title" title="Fair questions." accent="questions." tone="orchid" />
             <p data-reveal style={d(90)} className="mt-6 max-w-xs text-[15.5px] leading-relaxed text-slate-400">
               Something missing?{" "}
               {SUPPORT_EMAIL ? (
@@ -252,7 +276,7 @@ export default function LandingPage() {
       {/* Closing call to action */}
       <section aria-labelledby="cta-title" className="relative overflow-hidden">
         <HeroLight variant="cta" />
-        <HeroSparks className="absolute inset-0 h-full w-full" density={0.55} />
+        <HeroSparks className="absolute inset-0 h-full w-full [mask-image:linear-gradient(to_bottom,transparent,#000_35%)]" density={0.55} />
         <div className="relative mx-auto max-w-6xl px-5 pb-32 pt-16 sm:px-8 sm:pb-44 sm:pt-24">
           <h2
             id="cta-title"
@@ -261,8 +285,8 @@ export default function LandingPage() {
           >
             <span className="sr-only">Find out what your agent says to strangers.</span>
             <SplitWords text="Find out what your agent says" />{" "}
-            <span className="italic text-ember-300">
-              <SplitWords text="to strangers." start={6} className="sheen" />
+            <span className="italic">
+              <SplitWords text="to strangers." start={6} className="sheen" tone="sunset" />
             </span>
           </h2>
           <div className="mt-12 flex flex-col gap-8 sm:flex-row sm:items-end sm:justify-between">

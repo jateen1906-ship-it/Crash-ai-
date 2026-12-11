@@ -23,6 +23,7 @@ export function ReportShowcase() {
   return (
     <figure className="relative">
       <div data-spotlight className="relative overflow-hidden rounded-[24px] border border-white/[0.09] bg-ink-850/80 shadow-[0_50px_140px_-50px_rgb(0_0_0/0.95),inset_0_1px_0_0_rgb(255_255_255/0.05)]">
+        <div aria-hidden className="dusk-line absolute inset-x-0 top-0 opacity-80" />
         {/* Summary */}
         <div className="grid grid-cols-1 gap-6 border-b border-white/[0.06] p-6 sm:grid-cols-[auto_minmax(0,1fr)] sm:gap-10 sm:p-7">
           <div>
