@@ -7,7 +7,7 @@ import { FAQS } from "@/components/marketing/landing-data";
 export function Faq() {
   return (
     <div className="border-t border-white/[0.08]">
-      {FAQS.map((item, i) => (
+      {FAQS.map((item) => (
         <details
           key={item.q}
           className="faq-item group border-b border-white/[0.08]"

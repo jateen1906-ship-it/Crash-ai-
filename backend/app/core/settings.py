@@ -121,7 +121,8 @@ def frontend_url() -> str:
 
 
 def docs_enabled() -> bool:
-    return env_bool("CRASHAI_ENABLE_DOCS", True)
+    # Interactive API docs are on in development and off in production unless asked for.
+    return env_bool("CRASHAI_ENABLE_DOCS", not is_production())
 
 
 # ---------------------------------------------------------------------------
@@ -153,6 +154,23 @@ def stripe_webhook_secret() -> str:
 
 def stripe_price_id_pro() -> str:
     return env_str("STRIPE_PRICE_ID_PRO")
+
+
+def resend_api_key() -> str:
+    return env_str("RESEND_API_KEY")
+
+
+def email_from() -> str:
+    """Sender for account emails, e.g. ``CrashAI <no-reply@your-domain.com>`` (a domain verified in Resend)."""
+    return env_str("CRASHAI_EMAIL_FROM")
+
+
+def email_enabled() -> bool:
+    return bool(resend_api_key() and email_from())
+
+
+def sentry_dsn() -> str:
+    return env_str("SENTRY_DSN")
 
 
 def billing_enabled() -> bool:

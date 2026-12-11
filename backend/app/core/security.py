@@ -119,3 +119,51 @@ def decode_access_token(token: str) -> dict[str, Any]:
     if payload.get("typ") != "access":
         raise TokenError("Invalid authentication token.")
     return payload
+
+
+# ---------------------------------------------------------------------------
+# Password reset tokens
+# ---------------------------------------------------------------------------
+RESET_TOKEN_MINUTES = 30
+
+
+def _password_fingerprint(password_hash: str) -> str:
+    """A short digest of the stored hash. Changing the password changes it, so a reset link works once."""
+    return hashlib.sha256(password_hash.encode("utf-8")).hexdigest()[:16]
+
+
+def create_password_reset_token(user_id: str, token_version: int, password_hash: str) -> str:
+    now = datetime.now(timezone.utc)
+    payload: dict[str, Any] = {
+        "sub": user_id,
+        "ver": token_version,
+        "pwf": _password_fingerprint(password_hash),
+        "iat": int(now.timestamp()),
+        "exp": int((now + timedelta(minutes=RESET_TOKEN_MINUTES)).timestamp()),
+        "iss": _JWT_ISSUER,
+        "typ": "reset",
+    }
+    return jwt.encode(payload, settings.jwt_secret(), algorithm=_JWT_ALGORITHM)
+
+
+def decode_password_reset_token(token: str) -> dict[str, Any]:
+    """Validate a reset token's signature, expiry and type. Raises :class:`TokenError`."""
+    try:
+        payload = jwt.decode(
+            token,
+            settings.jwt_secret(),
+            algorithms=[_JWT_ALGORITHM],
+            issuer=_JWT_ISSUER,
+            options={"require": ["sub", "exp", "iat", "ver", "pwf"]},
+        )
+    except jwt.PyJWTError as exc:
+        raise TokenError("This reset link is invalid or has expired.") from exc
+    if payload.get("typ") != "reset":
+        raise TokenError("This reset link is invalid or has expired.")
+    return payload
+
+
+def reset_token_matches(payload: dict[str, Any], token_version: int, password_hash: str) -> bool:
+    return payload.get("ver") == token_version and hmac.compare_digest(
+        str(payload.get("pwf", "")), _password_fingerprint(password_hash)
+    )

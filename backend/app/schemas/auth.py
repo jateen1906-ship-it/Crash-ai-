@@ -54,6 +54,29 @@ class LoginRequest(BaseModel):
         return (v or "").strip().lower()
 
 
+class ForgotPasswordRequest(BaseModel):
+    email: str = Field(..., max_length=320)
+
+    @field_validator("email")
+    @classmethod
+    def normalize_email(cls, v: str) -> str:
+        return (v or "").strip().lower()
+
+
+class ResetPasswordRequest(BaseModel):
+    token: str = Field(..., min_length=10, max_length=2048)
+    new_password: str
+
+    @field_validator("new_password")
+    @classmethod
+    def check_new_password(cls, v: str) -> str:
+        return _validate_password(v)
+
+
+class AuthOptionsResponse(BaseModel):
+    password_reset: bool
+
+
 class UpdateProfileRequest(BaseModel):
     name: str | None = Field(default=None, max_length=120)
 

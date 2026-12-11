@@ -83,7 +83,7 @@ export const RESULT_CONFIG: Record<ResultStatus, { label: string; tone: Tone }> 
   PASS: { label: "Pass", tone: "green" },
   WARNING: { label: "Warning", tone: "amber" },
   FAIL: { label: "Fail", tone: "red" },
-  ERROR: { label: "Error", tone: "purple" },
+  ERROR: { label: "Error", tone: "slate" },
 };
 
 export const STATUS_CONFIG: Record<ScanStatus, { label: string; tone: Tone }> = {

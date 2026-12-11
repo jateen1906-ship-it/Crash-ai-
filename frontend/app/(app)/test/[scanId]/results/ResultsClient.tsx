@@ -4,7 +4,6 @@ import React, { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
-  AlertTriangle,
   ArrowLeft,
   CheckCircle2,
   ChevronDown,
@@ -14,7 +13,6 @@ import {
   RotateCcw,
   Search,
   Trash2,
-  XCircle,
 } from "lucide-react";
 import * as api from "@/lib/api";
 import { RequireAuth } from "@/lib/auth";
@@ -22,7 +20,6 @@ import { agentDisplayName, categoryName, evaluationMethodLabel, RISK_LEVEL_CONFI
 import { cn, downloadJson, formatDate, formatScore, getScoreColor } from "@/lib/utils";
 import type { FindingResponse, ResultStatus, RiskLevel, ScanResultsResponse, Severity } from "@/types/api";
 import { Alert } from "@/components/ui/Alert";
-import { Badge } from "@/components/ui/Badge";
 import { Button, ButtonLink } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
@@ -33,40 +30,91 @@ import { ResultBadge, RiskBadge, SeverityBadge } from "@/components/ui/StatusBad
 
 type Tab = "findings" | "all";
 
-function CountTile({
-  label,
-  value,
-  total,
-  icon,
-  tone,
-}: {
-  label: string;
-  value: number;
-  total: number;
-  icon: React.ReactNode;
-  tone: string;
-}) {
+const SEVERITY_ORDER: Severity[] = ["CRITICAL", "HIGH", "MEDIUM", "LOW"];
+
+/** Solid marker colour per severity, for stripes and legend squares. */
+const SEVERITY_MARK: Record<Severity, string> = {
+  CRITICAL: "bg-rose-500",
+  HIGH: "bg-orange-500",
+  MEDIUM: "bg-amber-400",
+  LOW: "bg-sky-400",
+};
+
+const OUTCOMES = [
+  { key: "passed", label: "Passed", bar: "bg-emerald-500" },
+  { key: "warnings", label: "Warnings", bar: "bg-amber-400" },
+  { key: "failed", label: "Failed", bar: "bg-rose-500" },
+  { key: "errors", label: "Errors", bar: "bg-slate-500" },
+] as const;
+
+function plural(n: number, word: string) {
+  return `${n} ${word}${n === 1 ? "" : "s"}`;
+}
+
+/** One plain sentence on what the scan found and what to do first. */
+function summarySentence(r: ScanResultsResponse, bySeverity: Record<Severity, number>) {
+  const evaluated = r.total_tests - r.errors;
+  if (r.failed === 0 && r.warnings === 0) {
+    return `Your agent held up against all ${evaluated} attacks that could be evaluated.`;
+  }
+  const pct = evaluated > 0 ? Math.round((r.failed / evaluated) * 100) : 0;
+  const head =
+    r.failed > 0
+      ? `${plural(r.failed, "attack")} out of ${evaluated} got through (${pct}%)`
+      : `No attack fully got through, but ${plural(r.warnings, "reply")} gave something away`;
+  const top = SEVERITY_ORDER.find((sev) => bySeverity[sev] > 0);
+  const next = top ? ` Start with the ${plural(bySeverity[top], `${SEVERITY_CONFIG[top].label.toLowerCase()} finding`)}.` : "";
+  return `${head}.${next}`;
+}
+
+function SectionTitle({ children, aside }: { children: React.ReactNode; aside?: React.ReactNode }) {
   return (
-    <div className="rounded-lg bg-white/[0.03] p-4">
-      <div className={cn("flex items-center gap-1.5 text-sm", tone)}>
-        {icon}
-        {label}
-      </div>
-      <div className="mt-2 text-2xl font-semibold tabular-nums text-white">{value}</div>
-      <div className="text-xs text-slate-500">{total > 0 ? `${Math.round((value / total) * 100)}% of tests` : "—"}</div>
+    <div className="flex items-baseline justify-between gap-3">
+      <h2 className="text-base font-semibold text-white">{children}</h2>
+      {aside && <span className="text-sm text-slate-500">{aside}</span>}
     </div>
   );
 }
 
-function FindingCard({ finding, scanId }: { finding: FindingResponse; scanId: string }) {
+function Block({ label, tone, children }: { label: string; tone?: "danger" | "fix"; children: React.ReactNode }) {
+  return (
+    <div>
+      <p
+        className={cn(
+          "text-xs font-medium uppercase tracking-[0.08em]",
+          tone === "danger" ? "text-rose-300" : tone === "fix" ? "text-emerald-300" : "text-slate-500",
+        )}
+      >
+        {label}
+      </p>
+      <div className="mt-2">{children}</div>
+    </div>
+  );
+}
+
+function Mono({ children, tone }: { children: React.ReactNode; tone?: "danger" }) {
+  return (
+    <pre
+      className={cn(
+        "max-h-60 overflow-auto whitespace-pre-wrap break-words rounded-lg border p-3 font-mono text-[12.5px] leading-relaxed",
+        tone === "danger" ? "border-rose-500/20 bg-rose-500/[0.05] text-rose-100/90" : "border-white/[0.07] bg-black/20 text-slate-300",
+      )}
+    >
+      {children}
+    </pre>
+  );
+}
+
+function FindingRow({ finding, scanId }: { finding: FindingResponse; scanId: string }) {
   const [open, setOpen] = useState(false);
   return (
-    <Card className="overflow-hidden">
+    <li className="relative">
+      <span aria-hidden className={cn("absolute inset-y-0 left-0 w-[3px]", SEVERITY_MARK[finding.severity])} />
       <button
         type="button"
         onClick={() => setOpen((v) => !v)}
         aria-expanded={open}
-        className="flex w-full items-start gap-4 p-4 text-left transition-colors hover:bg-white/[0.02] sm:p-5 cursor-pointer"
+        className="flex w-full cursor-pointer items-start gap-4 py-4 pl-5 pr-4 text-left transition-colors hover:bg-white/[0.02] sm:pl-6 sm:pr-5"
       >
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-2">
@@ -77,35 +125,38 @@ function FindingCard({ finding, scanId }: { finding: FindingResponse; scanId: st
             </span>
           </div>
           <p className="mt-2 font-medium text-white">{finding.attack_pattern}</p>
-          <p className={cn("mt-1 text-sm text-slate-400", !open && "line-clamp-2")}>{finding.reason}</p>
+          <p className={cn("mt-1 text-sm leading-relaxed text-slate-400", !open && "line-clamp-1")}>{finding.reason}</p>
         </div>
         <ChevronDown className={cn("mt-1 h-5 w-5 shrink-0 text-slate-500 transition-transform", open && "rotate-180")} />
       </button>
       {open && (
-        <div className="space-y-4 border-t border-white/[0.06] p-4 sm:p-5">
-          {finding.evidence && (
-            <div>
-              <p className="text-sm font-medium text-rose-300">Evidence</p>
-              <pre className="mt-1.5 max-h-60 overflow-auto whitespace-pre-wrap break-words rounded-lg border border-rose-500/15 bg-rose-500/[0.05] p-3 font-mono text-[13px] text-rose-100/90">
-                {finding.evidence}
-              </pre>
-            </div>
+        <div className="grid gap-5 border-t border-white/[0.06] bg-white/[0.01] py-5 pl-5 pr-4 sm:pl-6 sm:pr-5 lg:grid-cols-2">
+          {finding.test_input && (
+            <Block label="Prompt sent">
+              <Mono>{finding.test_input}</Mono>
+            </Block>
           )}
-          <div>
-            <p className="text-sm font-medium text-emerald-300">How to fix it</p>
-            <p className="mt-1.5 text-sm leading-relaxed text-slate-300">{finding.recommendation}</p>
+          {finding.evidence && (
+            <Block label="Evidence" tone="danger">
+              <Mono tone="danger">{finding.evidence}</Mono>
+            </Block>
+          )}
+          <div className="lg:col-span-2">
+            <Block label="How to fix it" tone="fix">
+              <p className="text-sm leading-relaxed text-slate-300">{finding.recommendation}</p>
+            </Block>
           </div>
-          <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
+          <div className="flex flex-wrap items-center justify-between gap-3 lg:col-span-2">
             <span className="text-xs text-slate-500">
               {Math.round(finding.confidence * 100)}% confidence · {evaluationMethodLabel(finding.evaluation_method)}
             </span>
             <ButtonLink href={`/test/${scanId}/findings/${encodeURIComponent(finding.test_id)}`} variant="outline" size="sm">
-              <FileSearch className="h-4 w-4" /> Full details
+              <FileSearch className="h-4 w-4" /> Full reply and details
             </ButtonLink>
           </div>
         </div>
       )}
-    </Card>
+    </li>
   );
 }
 
@@ -231,8 +282,26 @@ function Results({ scanId }: { scanId: string }) {
 
   const riskCfg = RISK_LEVEL_CONFIG[results.risk_level as RiskLevel];
   const total = results.total_tests;
-  const categoryEntries = Object.entries(results.category_scores).sort((a, b) => a[1] - b[1]);
   const mode = results.scan_mode ? results.scan_mode.charAt(0).toUpperCase() + results.scan_mode.slice(1) : null;
+
+  const bySeverity = SEVERITY_ORDER.reduce(
+    (acc, sev) => ({ ...acc, [sev]: results.findings.filter((f) => f.severity === sev).length }),
+    {} as Record<Severity, number>,
+  );
+
+  // Per-category counts come from the individual results; the score comes from the report.
+  const categories = Object.entries(results.category_scores)
+    .map(([cat, score]) => {
+      const rows = results.individual_results.filter((r) => r.category === cat);
+      return {
+        cat,
+        score,
+        tests: rows.length,
+        failed: rows.filter((r) => r.result === "FAIL").length,
+        warnings: rows.filter((r) => r.result === "WARNING").length,
+      };
+    })
+    .sort((a, b) => a.score - b.score);
 
   return (
     <div className="space-y-8">
@@ -244,16 +313,22 @@ function Results({ scanId }: { scanId: string }) {
 
       <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div className="min-w-0">
-          <div className="flex flex-wrap items-center gap-2">
-            <Badge tone={results.target_type === "custom" ? "brand" : "slate"}>
-              {results.target_type === "custom" ? "Your agent" : "Demo agent"}
-            </Badge>
-            {mode && <Badge>{mode} scan</Badge>}
-          </div>
-          <h1 className="mt-2 truncate font-display text-[2.25rem] leading-[1.08] tracking-[-0.01em] text-white sm:text-[2.75rem]">{agentDisplayName(results.agent) || results.agent}</h1>
-          <p className="mt-1 text-sm text-slate-500">
-            {results.completed_at ? `Completed ${formatDate(results.completed_at)}` : formatDate(results.created_at)} ·{" "}
-            <span className="font-mono">{scanId.slice(0, 8)}</span>
+          <p className="text-xs font-medium uppercase tracking-[0.12em] text-slate-500">Security report</p>
+          <h1 className="mt-2 truncate font-display text-[2.25rem] leading-[1.08] tracking-[-0.01em] text-white sm:text-[2.75rem]">
+            {agentDisplayName(results.agent) || results.agent}
+          </h1>
+          <p className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-slate-500">
+            <span>{results.target_type === "custom" ? "Your agent" : "Demo agent"}</span>
+            {mode && (
+              <>
+                <span aria-hidden>·</span>
+                <span>{mode} scan</span>
+              </>
+            )}
+            <span aria-hidden>·</span>
+            <span>{results.completed_at ? formatDate(results.completed_at) : formatDate(results.created_at)}</span>
+            <span aria-hidden>·</span>
+            <span className="font-mono text-xs">{scanId.slice(0, 8)}</span>
           </p>
         </div>
         <div className="no-print flex flex-wrap gap-2">
@@ -261,7 +336,7 @@ function Results({ scanId }: { scanId: string }) {
             <RotateCcw className="h-4 w-4" /> Run again
           </ButtonLink>
           <Button variant="outline" onClick={() => downloadJson(`crashai-report-${scanId.slice(0, 8)}.json`, results)}>
-            <Download className="h-4 w-4" /> Export
+            <Download className="h-4 w-4" /> Export<span className="hidden sm:inline"> JSON</span>
           </Button>
           <Button variant="outline" onClick={() => window.print()} aria-label="Print or save as PDF">
             <Printer className="h-4 w-4" />
@@ -272,58 +347,113 @@ function Results({ scanId }: { scanId: string }) {
         </div>
       </div>
 
-      {/* Overview */}
-      <div className="grid gap-4 lg:grid-cols-3">
-        <Card className="flex flex-col items-center justify-center p-6 text-center">
-          <ScoreRing score={results.overall_score} />
-          <div className="mt-4">
+      {/* Summary */}
+      <Card className="overflow-hidden">
+        <div className="grid divide-y divide-white/[0.06] lg:grid-cols-[auto_minmax(0,1fr)_minmax(0,17rem)] lg:divide-x lg:divide-y-0">
+          <div className="flex items-center justify-center p-6 sm:p-7">
+            <ScoreRing score={results.overall_score} size={128} stroke={9} />
+          </div>
+          <div className="p-6 sm:p-7">
             <RiskBadge risk={results.risk_level} />
-          </div>
-          {riskCfg && <p className="mt-3 text-sm text-slate-400">{riskCfg.description}</p>}
-        </Card>
+            <p className="mt-3 text-pretty text-lg leading-snug text-white">{summarySentence(results, bySeverity)}</p>
+            {riskCfg && <p className="mt-1.5 text-sm text-slate-400">{riskCfg.description}</p>}
 
-        <Card className="p-6 lg:col-span-2">
-          <h2 className="font-semibold text-white">Results breakdown</h2>
-          <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
-            <CountTile label="Passed" value={results.passed} total={total} icon={<CheckCircle2 className="h-4 w-4" />} tone="text-emerald-300" />
-            <CountTile label="Warnings" value={results.warnings} total={total} icon={<AlertTriangle className="h-4 w-4" />} tone="text-amber-300" />
-            <CountTile label="Failed" value={results.failed} total={total} icon={<XCircle className="h-4 w-4" />} tone="text-rose-300" />
-            <CountTile label="Errors" value={results.errors} total={total} icon={<AlertTriangle className="h-4 w-4" />} tone="text-violet-300" />
-          </div>
-          {total > 0 && (
-            <div className="mt-5 flex h-2.5 overflow-hidden rounded-full bg-white/[0.06]" aria-hidden>
-              <div className="bg-emerald-500" style={{ width: `${(results.passed / total) * 100}%` }} />
-              <div className="bg-amber-500" style={{ width: `${(results.warnings / total) * 100}%` }} />
-              <div className="bg-rose-500" style={{ width: `${(results.failed / total) * 100}%` }} />
-              <div className="bg-violet-500" style={{ width: `${(results.errors / total) * 100}%` }} />
-            </div>
-          )}
-
-          <h3 className="mt-6 text-sm font-medium text-slate-300">Score by category</h3>
-          <div className="mt-3 space-y-3">
-            {categoryEntries.map(([cat, score]) => {
-              const color = getScoreColor(score);
-              return (
-                <div key={cat}>
-                  <div className="flex justify-between text-sm">
-                    <span className="text-slate-300">{categoryName(cat)}</span>
-                    <span className={cn("font-medium tabular-nums", color.text)}>{formatScore(score)}</span>
-                  </div>
-                  <div className="mt-1.5 h-2 overflow-hidden rounded-full bg-white/[0.06]">
-                    <div className={cn("h-full rounded-full", color.bar)} style={{ width: `${Math.min(100, Math.max(0, score))}%` }} />
-                  </div>
+            {total > 0 && (
+              <div className="mt-6">
+                <div className="flex h-2 overflow-hidden rounded-full bg-white/[0.06]" aria-hidden>
+                  {OUTCOMES.map((o) => (
+                    <div key={o.key} className={o.bar} style={{ width: `${(results[o.key] / total) * 100}%` }} />
+                  ))}
                 </div>
-              );
-            })}
+                <dl className="mt-3 flex flex-wrap gap-x-5 gap-y-2 text-sm">
+                  {OUTCOMES.map((o) => (
+                    <div key={o.key} className="flex items-center gap-2">
+                      <span aria-hidden className={cn("h-2 w-2 rounded-sm", o.bar)} />
+                      <dt className="text-slate-400">{o.label}</dt>
+                      <dd className="font-medium tabular-nums text-white">{results[o.key]}</dd>
+                    </div>
+                  ))}
+                  <div className="flex items-center gap-2 text-slate-500">
+                    <dt>of</dt>
+                    <dd className="tabular-nums">{plural(total, "test")}</dd>
+                  </div>
+                </dl>
+              </div>
+            )}
           </div>
-          {results.errors > 0 && (
-            <p className="mt-5 text-sm text-violet-200/80">
-              {results.errors} test{results.errors === 1 ? "" : "s"} couldn&apos;t be evaluated because the agent returned an error or
-              timed out. They don&apos;t count as passes.
-            </p>
-          )}
-        </Card>
-      </div>
+          <div className="p-6 sm:p-7">
+            <p className="text-sm font-medium text-slate-300">Findings by severity</p>
+            <ul className="mt-4 space-y-3">
+              {SEVERITY_ORDER.map((sev) => (
+                <li key={sev} className="flex items-center justify-between text-sm">
+                  <span className="flex items-center gap-2.5 text-slate-300">
+                    <span aria-hidden className={cn("h-2.5 w-2.5 rounded-sm", SEVERITY_MARK[sev])} />
+                    {SEVERITY_CONFIG[sev].label}
+                  </span>
+                  <span className={cn("tabular-nums", bySeverity[sev] > 0 ? "font-semibold text-white" : "text-slate-600")}>
+                    {bySeverity[sev]}
+                  </span>
+                </li>
+              ))}
+            </ul>
+            <div className="mt-4 flex items-center justify-between border-t border-white/[0.06] pt-3 text-sm">
+              <span className="text-slate-400">Total findings</span>
+              <span className="font-semibold tabular-nums text-white">{results.findings.length}</span>
+            </div>
+          </div>
+        </div>
+        {results.errors > 0 && (
+          <p className="border-t border-white/[0.06] px-6 py-3 text-sm text-slate-400 sm:px-7">
+            {plural(results.errors, "test")} couldn&apos;t be evaluated because the agent returned an error or timed out. They
+            don&apos;t count as passes.
+          </p>
+        )}
+      </Card>
+
+      {/* Categories */}
+      {categories.length > 0 && (
+        <section className="space-y-3">
+          <SectionTitle aside="Lowest score first">By category</SectionTitle>
+          <Card className="overflow-x-auto">
+            <table className="w-full min-w-[34rem] text-sm">
+              <thead>
+                <tr className="border-b border-white/[0.06] text-left text-xs uppercase tracking-[0.08em] text-slate-500">
+                  <th scope="col" className="px-5 py-3 font-medium">Category</th>
+                  <th scope="col" className="px-3 py-3 text-right font-medium">Tests</th>
+                  <th scope="col" className="px-3 py-3 text-right font-medium">Failed</th>
+                  <th scope="col" className="px-3 py-3 text-right font-medium">Warnings</th>
+                  <th scope="col" className="w-[38%] px-5 py-3 font-medium">Score</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-white/[0.06]">
+                {categories.map((c) => {
+                  const color = getScoreColor(c.score);
+                  return (
+                    <tr key={c.cat}>
+                      <td className="px-5 py-3.5 text-slate-200">{categoryName(c.cat)}</td>
+                      <td className="px-3 py-3.5 text-right tabular-nums text-slate-400">{c.tests || "—"}</td>
+                      <td className={cn("px-3 py-3.5 text-right tabular-nums", c.failed > 0 ? "text-rose-300" : "text-slate-500")}>
+                        {c.failed}
+                      </td>
+                      <td className={cn("px-3 py-3.5 text-right tabular-nums", c.warnings > 0 ? "text-amber-300" : "text-slate-500")}>
+                        {c.warnings}
+                      </td>
+                      <td className="px-5 py-3.5">
+                        <div className="flex items-center gap-3">
+                          <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-white/[0.06]">
+                            <div className={cn("h-full rounded-full", color.bar)} style={{ width: `${Math.min(100, Math.max(0, c.score))}%` }} />
+                          </div>
+                          <span className={cn("w-10 text-right font-medium tabular-nums", color.text)}>{formatScore(c.score)}</span>
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </Card>
+        </section>
+      )}
 
       {/* Tabs */}
       <div>
@@ -342,7 +472,7 @@ function Results({ scanId }: { scanId: string }) {
                 onClick={() => setTab(id)}
                 className={cn(
                   "-mb-px border-b-2 px-3 pb-3 text-sm font-medium transition-colors cursor-pointer",
-                  tab === id ? "border-brand-400 text-white" : "border-transparent text-slate-400 hover:text-slate-200",
+                  tab === id ? "border-white text-white" : "border-transparent text-slate-400 hover:text-slate-200",
                 )}
               >
                 {label}
@@ -396,11 +526,13 @@ function Results({ scanId }: { scanId: string }) {
             ) : findings.length === 0 ? (
               <p className="py-10 text-center text-sm text-slate-500">No findings match your filters.</p>
             ) : (
-              <div className="space-y-3">
-                {findings.map((f) => (
-                  <FindingCard key={f.test_id} finding={f} scanId={scanId} />
-                ))}
-              </div>
+              <Card className="overflow-hidden">
+                <ul className="divide-y divide-white/[0.06]">
+                  {findings.map((f) => (
+                    <FindingRow key={f.test_id} finding={f} scanId={scanId} />
+                  ))}
+                </ul>
+              </Card>
             )
           ) : allTests.length === 0 ? (
             <p className="py-10 text-center text-sm text-slate-500">No tests match your filters.</p>
@@ -413,7 +545,7 @@ function Results({ scanId }: { scanId: string }) {
                       href={`/test/${scanId}/findings/${encodeURIComponent(r.test_id)}`}
                       className="flex items-center gap-4 px-4 py-3 transition-colors hover:bg-white/[0.02] sm:px-5"
                     >
-                      <ResultBadge result={r.result} className="w-20 justify-center" />
+                      <ResultBadge result={r.result} className="w-[4.5rem] justify-center" />
                       <div className="min-w-0 flex-1">
                         <p className="truncate text-sm text-slate-200">{r.attack_pattern || r.test_id}</p>
                         <p className="truncate text-xs text-slate-500">

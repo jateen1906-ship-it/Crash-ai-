@@ -6,26 +6,35 @@ from datetime import datetime, timezone
 from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
 from sqlalchemy.exc import IntegrityError
 
-from backend.app.core.rate_limit import login_limiter, register_limiter
+from backend.app.core import settings
+from backend.app.core.rate_limit import login_limiter, password_reset_limiter, register_limiter
 from backend.app.core.security import (
+    RESET_TOKEN_MINUTES,
+    TokenError,
     burn_password_check,
     create_access_token,
+    create_password_reset_token,
+    decode_password_reset_token,
     hash_password,
+    reset_token_matches,
     verify_password,
 )
 from backend.app.db.models import UserRecord
 from backend.app.db.repository import UserRepository
 from backend.app.dependencies import client_ip, enforce_rate_limit, get_current_user
 from backend.app.schemas.auth import (
+    AuthOptionsResponse,
     AuthResponse,
     ChangePasswordRequest,
     DeleteAccountRequest,
+    ForgotPasswordRequest,
     LoginRequest,
     MeResponse,
     RegisterRequest,
+    ResetPasswordRequest,
     UpdateProfileRequest,
 )
-from backend.app.services import billing
+from backend.app.services import billing, email
 from backend.app.services.accounts import compute_usage, user_to_response
 
 logger = logging.getLogger("crashai.routes.auth")
@@ -90,6 +99,57 @@ async def login(payload: LoginRequest, request: Request) -> AuthResponse:
 
     user = await UserRepository.update_user(user.id, last_login_at=datetime.now(timezone.utc)) or user
     return _issue_token(user)
+
+
+@router.get("/options", response_model=AuthOptionsResponse, summary="Which account features are available")
+async def auth_options() -> AuthOptionsResponse:
+    return AuthOptionsResponse(password_reset=settings.email_enabled())
+
+
+_INVALID_RESET = {"code": "INVALID_RESET_TOKEN", "message": "This reset link is invalid or has expired. Ask for a new one."}
+
+
+@router.post("/forgot-password", status_code=status.HTTP_202_ACCEPTED, summary="Email a password reset link")
+async def forgot_password(payload: ForgotPasswordRequest, request: Request) -> dict[str, str]:
+    enforce_rate_limit(password_reset_limiter, f"reset-ip:{client_ip(request)}", "Too many reset requests. Try again later.")
+    enforce_rate_limit(password_reset_limiter, f"reset-email:{payload.email}", "Too many reset requests. Try again later.")
+
+    # Same answer whether or not the account exists, so this can't be used to find accounts.
+    accepted = {"message": "If an account exists for that email, a reset link is on its way."}
+    if not settings.email_enabled():
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail={"code": "EMAIL_UNAVAILABLE", "message": "Password reset by email isn't available yet. Please contact support."},
+        )
+
+    user = await UserRepository.get_by_email(payload.email)
+    if user is None or not user.is_active:
+        return accepted
+
+    token = create_password_reset_token(user.id, user.token_version, user.password_hash)
+    link = f"{settings.frontend_url()}/reset-password?token={token}"
+    if not await email.send_password_reset(user.email, link, RESET_TOKEN_MINUTES):
+        logger.error("Password reset email for account %s could not be sent.", user.id)
+    return accepted
+
+
+@router.post("/reset-password", response_model=AuthResponse, summary="Set a new password from a reset link")
+async def reset_password(payload: ResetPasswordRequest, request: Request) -> AuthResponse:
+    enforce_rate_limit(password_reset_limiter, f"reset-use:{client_ip(request)}", "Too many attempts. Try again later.")
+    try:
+        claims = decode_password_reset_token(payload.token)
+    except TokenError as exc:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=_INVALID_RESET) from exc
+
+    user = await UserRepository.get_by_id(str(claims["sub"]))
+    if user is None or not user.is_active or not reset_token_matches(claims, user.token_version, user.password_hash):
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=_INVALID_RESET)
+
+    await UserRepository.update_user(user.id, password_hash=hash_password(payload.new_password))
+    # Signs out every other session, and makes this link (and any older one) stop working.
+    refreshed = await UserRepository.bump_token_version(user.id) or user
+    logger.info("Password reset completed for account %s", user.id)
+    return _issue_token(refreshed)
 
 
 @router.get("/me", response_model=MeResponse, summary="Current account, plan and usage")

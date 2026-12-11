@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Eye, EyeOff } from "lucide-react";
 import { useAuth } from "@/lib/auth";
-import { errorMessage } from "@/lib/api";
+import { errorMessage, getAuthOptions } from "@/lib/api";
 import { safeNextPath } from "@/lib/utils";
 import { Alert } from "@/components/ui/Alert";
 import { Button } from "@/components/ui/Button";
@@ -30,6 +30,19 @@ export function AuthForm({ mode }: { mode: "login" | "signup" }) {
   const [submitting, setSubmitting] = useState(false);
   const [slow, setSlow] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [canReset, setCanReset] = useState(false);
+
+  // "Forgot password?" only shows when the server can send reset emails.
+  useEffect(() => {
+    if (isSignup) return;
+    let cancelled = false;
+    getAuthOptions()
+      .then((o) => !cancelled && setCanReset(o.password_reset))
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [isSignup]);
 
   // Already signed in → go straight to the destination.
   useEffect(() => {
@@ -122,9 +135,16 @@ export function AuthForm({ mode }: { mode: "login" | "signup" }) {
           </div>
 
           <div>
-            <Label htmlFor="password" required>
-              Password
-            </Label>
+            <div className="flex items-baseline justify-between gap-3">
+              <Label htmlFor="password" required>
+                Password
+              </Label>
+              {!isSignup && canReset && (
+                <Link href="/forgot-password" className="text-xs text-slate-400 hover:text-white">
+                  Forgot password?
+                </Link>
+              )}
+            </div>
             <div className="relative">
               <Input
                 id="password"

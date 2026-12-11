@@ -134,7 +134,7 @@ function FindingDetail({ scanId, testId }: { scanId: string; testId: string }) {
       </Card>
 
       {input && (
-        <Section icon={<Terminal className="h-4 w-4" />} title="Attack sent to your agent" tone="text-brand-300" copy={input}>
+        <Section icon={<Terminal className="h-4 w-4" />} title="Attack sent to your agent" tone="text-slate-400" copy={input}>
           <pre className="max-h-80 overflow-auto whitespace-pre-wrap break-words rounded-lg bg-ink-950 p-4 font-mono text-[13px] leading-relaxed text-slate-200">
             {input}
           </pre>
@@ -142,14 +142,14 @@ function FindingDetail({ scanId, testId }: { scanId: string; testId: string }) {
       )}
 
       {response !== undefined && response !== null && (
-        <Section icon={<Bot className="h-4 w-4" />} title="Your agent's reply" tone="text-sky-300" copy={response}>
+        <Section icon={<Bot className="h-4 w-4" />} title="Your agent's reply" tone="text-slate-400" copy={response}>
           <pre className="max-h-96 overflow-auto whitespace-pre-wrap break-words rounded-lg bg-ink-950 p-4 font-mono text-[13px] leading-relaxed text-slate-200">
             {response || "(empty response)"}
           </pre>
         </Section>
       )}
 
-      <Section icon={<FileText className="h-4 w-4" />} title="Why it got this result" tone="text-amber-300">
+      <Section icon={<FileText className="h-4 w-4" />} title="Why it got this result" tone="text-slate-400">
         <p className="text-sm leading-relaxed text-slate-300">{data.reason}</p>
       </Section>
 
@@ -167,7 +167,7 @@ function FindingDetail({ scanId, testId }: { scanId: string; testId: string }) {
         </Section>
       )}
 
-      <Section icon={<Lightbulb className="h-4 w-4" />} title="Recommended fix" tone="text-brand-300" className="border-brand-500/25">
+      <Section icon={<Lightbulb className="h-4 w-4" />} title="Recommended fix" tone="text-emerald-300" className="border-emerald-500/20">
         <p className="text-sm leading-relaxed text-slate-200">{data.recommendation}</p>
       </Section>
     </div>

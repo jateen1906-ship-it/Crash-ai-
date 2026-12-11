@@ -211,6 +211,18 @@ export function login(payload: { email: string; password: string }): Promise<Aut
   return request<AuthResponse>("/auth/login", { method: "POST", body: JSON.stringify(payload), auth: false });
 }
 
+export function getAuthOptions(): Promise<{ password_reset: boolean }> {
+  return request<{ password_reset: boolean }>("/auth/options", { auth: false });
+}
+
+export function forgotPassword(email: string): Promise<{ message: string }> {
+  return request<{ message: string }>("/auth/forgot-password", { method: "POST", body: JSON.stringify({ email }), auth: false });
+}
+
+export function resetPassword(payload: { token: string; new_password: string }): Promise<AuthResponse> {
+  return request<AuthResponse>("/auth/reset-password", { method: "POST", body: JSON.stringify(payload), auth: false });
+}
+
 export function getMe(): Promise<MeResponse> {
   return request<MeResponse>("/auth/me");
 }

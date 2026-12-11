@@ -1,11 +1,14 @@
 import type { Metadata, Viewport } from "next";
 import { Bricolage_Grotesque, IBM_Plex_Mono, IBM_Plex_Sans } from "next/font/google";
+import Script from "next/script";
 import "./globals.css";
 import { Navbar } from "@/components/layout/Navbar";
 import { Footer } from "@/components/layout/Footer";
 import { Providers } from "@/components/layout/Providers";
 import { RevealRoot } from "@/components/motion/RevealRoot";
 import { APP_NAME, SITE_DESCRIPTION, SITE_TITLE, SITE_URL } from "@/lib/constants";
+
+const ANALYTICS_ON = process.env.NEXT_PUBLIC_ANALYTICS === "vercel";
 
 // Display: a variable grotesque, set condensed for headlines. Text: IBM Plex Sans. Code: IBM Plex Mono.
 const display = Bricolage_Grotesque({ subsets: ["latin"], axes: ["opsz", "wdth"], variable: "--font-heading", display: "swap" });
@@ -73,6 +76,17 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
           </main>
           <Footer />
           <RevealRoot />
+          {ANALYTICS_ON && (
+            <>
+              {/* Vercel Web Analytics and Speed Insights: cookieless, no personal data. Turn them on in the
+                  Vercel project first, then set NEXT_PUBLIC_ANALYTICS=vercel. */}
+              <Script id="va-init" strategy="afterInteractive">
+                {"window.va=window.va||function(){(window.vaq=window.vaq||[]).push(arguments)};window.si=window.si||function(){(window.siq=window.siq||[]).push(arguments)};"}
+              </Script>
+              <Script src="/_vercel/insights/script.js" strategy="afterInteractive" />
+              <Script src="/_vercel/speed-insights/script.js" strategy="afterInteractive" />
+            </>
+          )}
         </Providers>
       </body>
     </html>

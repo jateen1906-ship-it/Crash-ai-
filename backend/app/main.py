@@ -3,6 +3,8 @@
 import asyncio
 import logging
 import sys
+import time
+import uuid
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, Request, status
@@ -27,6 +29,30 @@ logging.basicConfig(
     handlers=[logging.StreamHandler(sys.stdout)],
 )
 logger = logging.getLogger("crashai.backend")
+access_logger = logging.getLogger("crashai.access")
+
+
+def _init_error_tracking() -> None:
+    """Report unhandled errors to Sentry when SENTRY_DSN is set. No personal data is sent."""
+    dsn = settings.sentry_dsn()
+    if not dsn:
+        return
+    try:
+        import sentry_sdk
+    except ImportError:
+        logger.warning("SENTRY_DSN is set but sentry-sdk is not installed; error tracking is off.")
+        return
+    sentry_sdk.init(
+        dsn=dsn,
+        environment=settings.env_mode(),
+        release=f"crashai-api@{APP_VERSION}",
+        send_default_pii=False,
+        traces_sample_rate=0.0,
+    )
+    logger.info("Error tracking enabled.")
+
+
+_init_error_tracking()
 
 
 @asynccontextmanager
@@ -95,22 +121,40 @@ app.add_middleware(
     allow_origin_regex=settings.cors_origin_regex(),
     allow_credentials=True,
     allow_methods=["GET", "POST", "PATCH", "DELETE", "OPTIONS"],
-    allow_headers=["Authorization", "Content-Type", "Accept"],
+    allow_headers=["Authorization", "Content-Type", "Accept", "X-Request-ID"],
+    expose_headers=["X-Request-ID"],
     max_age=600,
 )
 
 
+# Paths hit by health checks and keep-warm pings; logging them would drown everything else.
+_QUIET_PATHS = {"/", "/api/v1/live", "/api/v1/health"}
+
+
 @app.middleware("http")
 async def security_and_size_middleware(request: Request, call_next):
-    """Reject oversized request bodies and add standard HTTP security headers."""
+    """Reject oversized bodies, tag each request with an ID, log it, and add security headers."""
+    incoming_id = request.headers.get("x-request-id", "")
+    request_id = incoming_id if 0 < len(incoming_id) <= 64 and incoming_id.isprintable() else uuid.uuid4().hex[:16]
+    request.state.request_id = request_id
+
     content_length = request.headers.get("content-length")
     if content_length and content_length.isdigit() and int(content_length) > MAX_REQUEST_BODY_BYTES:
         return JSONResponse(
             status_code=413,
             content={"error": {"code": "PAYLOAD_TOO_LARGE", "message": "Request body is too large."}},
+            headers={"X-Request-ID": request_id},
         )
 
+    started = time.perf_counter()
     response = await call_next(request)
+    elapsed_ms = (time.perf_counter() - started) * 1000
+    if request.url.path not in _QUIET_PATHS and request.method != "OPTIONS":
+        access_logger.info(
+            "%s %s -> %d in %.0fms [req %s]", request.method, request.url.path, response.status_code, elapsed_ms, request_id
+        )
+
+    response.headers["X-Request-ID"] = request_id
     response.headers["X-Content-Type-Options"] = "nosniff"
     response.headers["X-Frame-Options"] = "DENY"
     response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
@@ -173,15 +217,18 @@ async def validation_exception_handler(request: Request, exc: RequestValidationE
 @app.exception_handler(Exception)
 async def generic_exception_handler(request: Request, exc: Exception):
     """Catch-all for unhandled exceptions without leaking stack traces."""
-    logger.exception("Unhandled server exception on %s %s: %s", request.method, request.url.path, exc)
+    request_id = getattr(request.state, "request_id", "")
+    logger.exception("Unhandled server exception on %s %s [req %s]: %s", request.method, request.url.path, request_id, exc)
     return JSONResponse(
         status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
         content={
             "error": {
                 "code": "INTERNAL_SERVER_ERROR",
                 "message": "An unexpected internal server error occurred.",
+                "request_id": request_id,
             }
         },
+        headers={"X-Request-ID": request_id} if request_id else None,
     )
 
 

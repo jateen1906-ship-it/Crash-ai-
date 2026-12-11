@@ -62,8 +62,9 @@ login_limiter = RateLimiter(max_calls=10, period_seconds=60)
 register_limiter = RateLimiter(max_calls=10, period_seconds=60 * 60)
 connection_test_limiter = RateLimiter(max_calls=20, period_seconds=60)
 scan_create_limiter = RateLimiter(max_calls=20, period_seconds=60)
+password_reset_limiter = RateLimiter(max_calls=5, period_seconds=15 * 60)
 
-ALL_LIMITERS = (login_limiter, register_limiter, connection_test_limiter, scan_create_limiter)
+ALL_LIMITERS = (login_limiter, register_limiter, connection_test_limiter, scan_create_limiter, password_reset_limiter)
 
 
 def reset_all_limiters() -> None:

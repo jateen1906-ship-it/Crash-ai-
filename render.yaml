@@ -36,3 +36,12 @@ services:
         value: "5"
       - key: GEMINI_ENABLED
         value: "false"
+      # Password reset emails (optional): an API key from resend.com and a sender on a
+      # domain you've verified there, e.g. "CrashAI <no-reply@your-domain.com>".
+      - key: RESEND_API_KEY
+        sync: false
+      - key: CRASHAI_EMAIL_FROM
+        sync: false
+      # Error tracking (optional): the DSN of a free sentry.io project.
+      - key: SENTRY_DSN
+        sync: false

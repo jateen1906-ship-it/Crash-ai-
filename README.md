@@ -91,7 +91,7 @@ Required environment variables:
 | `CRASHAI_CREDENTIAL_ENCRYPTION_KEY` | `python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"` |
 | `CRASHAI_FRONTEND_ORIGIN` | Your Vercel URL(s), comma-separated, e.g. `https://crashai.vercel.app` |
 
-Optional variables: `CRASHAI_FRONTEND_URL`, `CRASHAI_FRONTEND_ORIGIN_REGEX` (Vercel previews), `CRASHAI_WORKER_CONCURRENCY`, `CRASHAI_MAX_SCAN_SECONDS`, `CRASHAI_FREE_MONTHLY_SCANS`, `CRASHAI_PRO_MONTHLY_SCANS`, `CRASHAI_PRO_PRICE_LABEL`, `CRASHAI_ENABLE_DOCS`, and the Stripe keys. See [backend/.env.example](backend/.env.example).
+Optional variables: `CRASHAI_FRONTEND_URL`, `CRASHAI_FRONTEND_ORIGIN_REGEX` (Vercel previews), `CRASHAI_WORKER_CONCURRENCY`, `CRASHAI_MAX_SCAN_SECONDS`, `CRASHAI_FREE_MONTHLY_SCANS`, `CRASHAI_PRO_MONTHLY_SCANS`, `CRASHAI_PRO_PRICE_LABEL`, `CRASHAI_ENABLE_DOCS` (API docs are off in production unless this is `true`), the email and monitoring keys below, and the Stripe keys. See [backend/.env.example](backend/.env.example).
 
 The API refuses to start in production if a required variable is missing, and the deploy log lists exactly what is wrong.
 
@@ -107,8 +107,24 @@ Probes:
 - **Separate workers.** To scale scanning independently of the API, run `python -m backend.app.worker` as a separate service and set `CRASHAI_EMBEDDED_WORKER=false` on the API.
 - **Low idle cost.** New scans wake the local worker instantly. When idle, the worker backs off its queue polling to `CRASHAI_WORKER_IDLE_POLL_MAX_SECONDS` (default 600), so Neon can scale to zero.
 - **Rate limits** (login, sign-up, scan creation) are kept in memory per instance. Monthly quotas are enforced in the database and are exact across instances.
-- **Responses** of 1 KB or more are gzip-compressed, and every response carries security headers.
+- **Responses** of 1 KB or more are gzip-compressed, and every response carries security headers and an `X-Request-ID`. Each API request is logged with its status, duration and request ID; a 500 response includes the same ID, so a user's report can be matched to the log line.
 - **Free-tier cold starts.** `.github/workflows/keep-warm.yml` pings `/api/v1/live` every 10 minutes so the free Render instance doesn't sleep. The frontend also pings the API when the site opens, and retries read requests while the server wakes up. GitHub pauses scheduled workflows after 60 days without repository activity; re-enable it from the Actions tab if that happens.
+
+### Email (password reset)
+
+Password reset sends a single-use link that expires after 30 minutes. It's off until both variables are set, and the "Forgot password?" link only appears once it's on.
+
+1. Create a free account at [resend.com](https://resend.com) and verify a domain you own (Resend asks for a few DNS records).
+2. Create an API key and set `RESEND_API_KEY`.
+3. Set `CRASHAI_EMAIL_FROM` to a sender on that domain, e.g. `CrashAI <no-reply@your-domain.com>`.
+4. Make sure `CRASHAI_FRONTEND_URL` is your public site URL, because the reset link points there.
+
+### Monitoring
+
+- **Errors:** create a free project at [sentry.io](https://sentry.io) (platform: FastAPI) and set `SENTRY_DSN`. Unhandled exceptions are reported without personal data.
+- **Traffic:** in Vercel → Project → Analytics, enable Web Analytics (and Speed Insights if you like), then set `NEXT_PUBLIC_ANALYTICS=vercel` and redeploy. Both are cookieless, so no consent banner is needed.
+- **Uptime:** point a free monitor (for example UptimeRobot or Better Stack) at `GET /api/v1/health`, which checks the database too.
+- **CI:** `.github/workflows/ci.yml` runs the backend tests and the frontend lint, type check and build on every push and pull request.
 
 ### 3. Frontend (Vercel)
 
@@ -119,6 +135,7 @@ Set these in Vercel → Project → Settings → Environment Variables, then red
 | `NEXT_PUBLIC_API_URL` | `https://<your-backend>/api/v1` |
 | `NEXT_PUBLIC_SITE_URL` | `https://<your-vercel-domain>` |
 | `NEXT_PUBLIC_SUPPORT_EMAIL` | Support address shown in the footer and legal pages |
+| `NEXT_PUBLIC_ANALYTICS` | Optional: `vercel` to load Vercel Web Analytics and Speed Insights |
 
 Vercel's Root Directory must be `frontend`.
 
