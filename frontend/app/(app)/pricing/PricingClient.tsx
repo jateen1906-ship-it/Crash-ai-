@@ -2,7 +2,7 @@
 
 import React, { useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Check, Sparkles } from "lucide-react";
+import { Check } from "lucide-react";
 import * as api from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { SUPPORT_EMAIL } from "@/lib/constants";
@@ -113,7 +113,7 @@ export function PricingClient() {
     }
     return (
       <Button className="w-full" size="lg" onClick={upgrade} isLoading={busy}>
-        <Sparkles className="h-4 w-4" /> {status === "authenticated" ? "Upgrade to Pro" : "Get started"}
+        {status === "authenticated" ? "Upgrade to Pro" : "Get started"}
       </Button>
     );
   };
@@ -121,8 +121,12 @@ export function PricingClient() {
   return (
     <div className="space-y-12">
       <div className="mx-auto max-w-2xl text-center">
-        <h1 className="text-balance text-4xl font-semibold tracking-[-0.035em] text-white sm:text-5xl">Simple, transparent pricing</h1>
-        <p className="mt-4 text-pretty text-lg text-slate-400">Start free. Upgrade when you need deeper scans and higher limits. Cancel anytime.</p>
+        <h1 className="text-balance font-display text-[2.9rem] leading-[1.02] tracking-[-0.01em] text-white sm:text-[4rem]">
+          Two plans. <span className="italic text-ember-300">No surprises.</span>
+        </h1>
+        <p className="mx-auto mt-5 max-w-xl text-pretty text-lg text-slate-400">
+          Free covers quick and standard scans. Pro adds deep scans and a much higher monthly limit. Cancel whenever you like.
+        </p>
       </div>
 
       {checkoutCancelled && (
@@ -146,28 +150,23 @@ export function PricingClient() {
               return (
                 <Card
                   key={plan.id}
-                  className={cn("relative flex flex-col p-7", pro && "border-brand-400/40 bg-gradient-to-b from-brand-500/[0.08] to-transparent")}
+                  className={cn("relative flex flex-col p-7", pro && "border-ember-400/30 bg-gradient-to-b from-ember-500/[0.07] to-transparent")}
                 >
-                  {pro && (
-                    <Badge tone="brand" className="absolute -top-3 left-7 bg-ink-700">
-                      Most popular
-                    </Badge>
-                  )}
                   <div className="flex items-center justify-between">
                     <h2 className="text-lg font-semibold text-white">{plan.name}</h2>
                     {current && <Badge tone="green">Current plan</Badge>}
                   </div>
                   <p className="mt-1 text-sm text-slate-400">
-                    {pro ? "For teams shipping AI to production." : "For trying CrashAI and small projects."}
+                    {pro ? "For teams with an agent in production." : "For trying CrashAI and small projects."}
                   </p>
                   <div className="mt-6 flex items-baseline gap-1">
-                    <span className="text-4xl font-semibold tracking-[-0.03em] text-white">{price.amount}</span>
+                    <span className="font-display text-[3.4rem] leading-none text-white">{price.amount}</span>
                     {price.period && <span className="text-slate-500">{price.period}</span>}
                   </div>
                   <ul className="mt-6 flex-1 space-y-3 text-sm">
                     {plan.features.map((feature) => (
                       <li key={feature} className="flex gap-3 text-slate-300">
-                        <Check className={cn("mt-0.5 h-4 w-4 shrink-0", pro ? "text-brand-300" : "text-slate-500")} />
+                        <Check className={cn("mt-0.5 h-4 w-4 shrink-0", pro ? "text-ember-300" : "text-slate-500")} />
                         {feature}
                       </li>
                     ))}
@@ -191,18 +190,16 @@ export function PricingClient() {
       </div>
 
       <div className="mx-auto max-w-2xl text-center text-sm text-slate-500">
-        <p>Prices in USD. Payments are processed securely by Stripe. Taxes may apply.</p>
-        <p className="mt-1">
-          Need more scans or an invoice?{" "}
-          {SUPPORT_EMAIL ? (
+        <p>Prices in USD. Payments go through Stripe. Taxes may apply.</p>
+        {SUPPORT_EMAIL && (
+          <p className="mt-1">
+            Need more scans or an invoice?{" "}
             <a href={`mailto:${SUPPORT_EMAIL}`} className="text-brand-300 hover:underline">
               Get in touch
             </a>
-          ) : (
-            "Get in touch"
-          )}
-          .
-        </p>
+            .
+          </p>
+        )}
       </div>
     </div>
   );

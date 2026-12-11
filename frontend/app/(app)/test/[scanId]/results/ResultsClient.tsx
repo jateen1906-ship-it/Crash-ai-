@@ -250,7 +250,7 @@ function Results({ scanId }: { scanId: string }) {
             </Badge>
             {mode && <Badge>{mode} scan</Badge>}
           </div>
-          <h1 className="mt-2 truncate text-2xl font-semibold tracking-tight text-white sm:text-3xl">{agentDisplayName(results.agent) || results.agent}</h1>
+          <h1 className="mt-2 truncate font-display text-[2.25rem] leading-[1.08] tracking-[-0.01em] text-white sm:text-[2.75rem]">{agentDisplayName(results.agent) || results.agent}</h1>
           <p className="mt-1 text-sm text-slate-500">
             {results.completed_at ? `Completed ${formatDate(results.completed_at)}` : formatDate(results.created_at)} ·{" "}
             <span className="font-mono">{scanId.slice(0, 8)}</span>

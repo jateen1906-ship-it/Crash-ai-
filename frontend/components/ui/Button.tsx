@@ -6,27 +6,27 @@ type Variant = "primary" | "secondary" | "outline" | "ghost" | "danger";
 type Size = "sm" | "md" | "lg";
 
 const base =
-  "inline-flex items-center justify-center gap-2 rounded-lg font-medium whitespace-nowrap select-none cursor-pointer " +
-  "transition-[background-color,border-color,color,box-shadow] duration-150 " +
+  "inline-flex items-center justify-center gap-2 rounded-full font-medium whitespace-nowrap select-none cursor-pointer " +
+  "transition-[background-color,border-color,color,box-shadow,transform] duration-150 ease-out active:scale-[0.98] " +
   "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-400 " +
   "disabled:pointer-events-none disabled:opacity-50";
 
 const variants: Record<Variant, string> = {
   primary:
-    "bg-brand-500 text-white hover:bg-brand-400 " +
-    "shadow-[inset_0_1px_0_0_rgb(255_255_255/0.22),0_1px_2px_0_rgb(0_0_0/0.4),0_8px_24px_-10px_rgb(59_124_255/0.7)]",
+    "bg-[#f3f4f6] text-ink-950 hover:bg-white " +
+    "shadow-[inset_0_-1px_0_0_rgb(0_0_0/0.14),0_1px_2px_0_rgb(0_0_0/0.5),0_8px_20px_-12px_rgb(255_255_255/0.35)]",
   secondary:
-    "border border-white/10 bg-white/[0.05] text-slate-100 hover:border-white/15 hover:bg-white/[0.09] " +
+    "bg-white/[0.06] text-slate-100 ring-1 ring-inset ring-white/10 hover:bg-white/[0.1] hover:ring-white/15 " +
     "shadow-[inset_0_1px_0_0_rgb(255_255_255/0.04)]",
-  outline: "border border-white/[0.12] text-slate-200 hover:border-white/20 hover:bg-white/[0.04]",
+  outline: "text-slate-200 ring-1 ring-inset ring-white/[0.14] hover:bg-white/[0.05] hover:ring-white/25",
   ghost: "text-slate-300 hover:bg-white/[0.06] hover:text-white",
   danger: "bg-rose-600 text-white hover:bg-rose-500 shadow-[inset_0_1px_0_0_rgb(255_255_255/0.18)]",
 };
 
 const sizes: Record<Size, string> = {
-  sm: "h-8 px-3 text-[13px]",
-  md: "h-10 px-4 text-sm",
-  lg: "h-12 px-5 text-[15px]",
+  sm: "h-8 px-3.5 text-[13px]",
+  md: "h-10 px-[18px] text-sm",
+  lg: "h-12 px-6 text-[15px]",
 };
 
 export function buttonClasses(variant: Variant = "primary", size: Size = "md", className?: string) {

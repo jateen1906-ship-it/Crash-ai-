@@ -42,7 +42,7 @@ export function Badge({ tone = "slate", dot, pulse, className, children, ...prop
     >
       {dot && (
         <span className="relative flex h-1.5 w-1.5">
-          {pulse && <span className={cn("absolute inline-flex h-full w-full animate-ping rounded-full opacity-60", dots[tone])} />}
+          {pulse && <span className={cn("absolute inline-flex h-full w-full rounded-full opacity-60 motion-safe:animate-ping", dots[tone])} />}
           <span className={cn("relative inline-flex h-1.5 w-1.5 rounded-full", dots[tone])} />
         </span>
       )}

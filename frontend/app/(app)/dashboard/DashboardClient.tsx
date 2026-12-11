@@ -215,8 +215,8 @@ function Dashboard() {
   return (
     <div className="space-y-8">
       <PageHeader
-        title={firstName ? `${noScansAtAll ? "Welcome" : "Welcome back"}, ${firstName}` : "Dashboard"}
-        description="Your scans, results and monthly usage."
+        title="Your scans"
+        description={firstName ? `Signed in as ${firstName}. Results, history and this month's usage.` : "Results, history and this month's usage."}
         actions={
           <ButtonLink href="/test">
             <Plus className="h-4 w-4" /> New scan

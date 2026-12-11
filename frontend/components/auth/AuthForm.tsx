@@ -76,14 +76,14 @@ export function AuthForm({ mode }: { mode: "login" | "signup" }) {
     <div className="relative mx-auto flex max-w-md flex-col items-center py-4 sm:py-8">
       <div
         aria-hidden
-        className="pointer-events-none absolute left-1/2 top-24 h-72 w-[28rem] -translate-x-1/2 rounded-full bg-brand-500/15 blur-[90px]"
+        className="pointer-events-none absolute left-1/2 top-16 h-64 w-[30rem] -translate-x-1/2 rounded-full bg-[radial-gradient(closest-side,rgb(255_98_54/0.16),rgb(59_124_255/0.08)_55%,transparent)] blur-2xl"
       />
       <LogoMark className="relative h-12 w-12 rounded-xl" glyphClassName="h-6 w-6" />
-      <h1 className="relative mt-6 text-center text-[1.75rem] font-semibold tracking-[-0.03em] text-white">
-        {isSignup ? "Create your free account" : "Welcome back"}
+      <h1 className="relative mt-6 text-center font-display text-[2.6rem] leading-none tracking-[-0.01em] text-white">
+        {isSignup ? "Create your free account" : "Sign in"}
       </h1>
-      <p className="relative mt-2 text-center text-sm text-slate-400">
-        {isSignup ? "Start testing your AI agent in minutes." : "Sign in to view your scans and reports."}
+      <p className="relative mt-3 text-center text-sm text-slate-400">
+        {isSignup ? "10 free scans a month. No card needed." : "Use the email and password you signed up with."}
       </p>
 
       <Card className="relative mt-8 w-full p-6 sm:p-8">
@@ -176,7 +176,7 @@ export function AuthForm({ mode }: { mode: "login" | "signup" }) {
           </Button>
           {submitting && slow && (
             <p role="status" className="text-center text-xs text-slate-400">
-              Getting things ready — this can take up to a minute the first time. Please keep this page open.
+              The server is waking up. The first sign-in can take up to a minute, so keep this page open.
             </p>
           )}
         </form>

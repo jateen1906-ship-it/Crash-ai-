@@ -16,6 +16,7 @@ interface NavItem {
 
 const PUBLIC_LINKS: NavItem[] = [
   { href: "/#how-it-works", label: "How it works" },
+  { href: "/#attacks", label: "Attacks" },
   { href: "/pricing", label: "Pricing" },
   { href: "/#faq", label: "FAQ" },
 ];
@@ -67,7 +68,7 @@ function UserMenu() {
         onClick={() => setOpen((v) => !v)}
         aria-haspopup="menu"
         aria-expanded={open}
-        className="flex items-center gap-2 rounded-lg py-1 pl-1 pr-2 text-sm text-slate-300 transition-colors hover:bg-white/[0.06] hover:text-white cursor-pointer"
+        className="flex items-center gap-2 rounded-full py-1 pl-1 pr-2.5 text-sm text-slate-300 transition-colors hover:bg-white/[0.06] hover:text-white cursor-pointer"
       >
         <span className="flex h-7 w-7 items-center justify-center rounded-full bg-brand-500/15 text-xs font-semibold text-brand-200 ring-1 ring-inset ring-brand-400/30">
           {initials(display)}
@@ -134,8 +135,33 @@ export function Navbar() {
     setMobileOpen(false);
   }
 
+  // Transparent over the top of the page, solid once the page scrolls under it.
+  const [scrolled, setScrolled] = useState(false);
+  useEffect(() => {
+    let frame = 0;
+    const update = () => {
+      frame = 0;
+      setScrolled(window.scrollY > 8);
+    };
+    const onScroll = () => {
+      if (!frame) frame = requestAnimationFrame(update);
+    };
+    update();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => {
+      window.removeEventListener("scroll", onScroll);
+      cancelAnimationFrame(frame);
+    };
+  }, []);
+  const solid = scrolled || mobileOpen;
+
   return (
-    <header className="no-print sticky top-0 z-40 border-b border-white/[0.06] bg-ink-900/75 backdrop-blur-xl">
+    <header
+      className={cn(
+        "no-print sticky top-0 z-40 border-b transition-[background-color,border-color,backdrop-filter] duration-300",
+        solid ? "border-white/[0.07] bg-ink-900/72 backdrop-blur-xl" : "border-transparent bg-transparent",
+      )}
+    >
       <nav className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-4 px-4 sm:px-6" aria-label="Main">
         <div className="flex items-center gap-10">
           <Logo href={authed ? "/dashboard" : "/"} />
@@ -146,8 +172,8 @@ export function Navbar() {
                 href={link.href}
                 aria-current={isActive(pathname, link.href) ? "page" : undefined}
                 className={cn(
-                  "rounded-md px-3 py-1.5 text-sm transition-colors",
-                  isActive(pathname, link.href) ? "bg-white/[0.06] text-white" : "text-slate-400 hover:text-white",
+                  "rounded-full px-3 py-1.5 text-sm transition-colors",
+                  isActive(pathname, link.href) ? "bg-white/[0.07] text-white" : "text-slate-400 hover:text-white",
                 )}
               >
                 {link.label}
@@ -158,7 +184,7 @@ export function Navbar() {
 
         <div className="hidden items-center gap-2 md:flex">
           {status === "loading" ? (
-            <div className="h-8 w-32 animate-pulse rounded-lg bg-white/[0.04]" />
+            <div className="h-8 w-32 animate-pulse rounded-full bg-white/[0.04]" />
           ) : authed ? (
             <>
               <ButtonLink href="/test" size="sm">
@@ -172,7 +198,7 @@ export function Navbar() {
                 Sign in
               </ButtonLink>
               <ButtonLink href="/signup" size="sm">
-                Get started free
+                Start free
               </ButtonLink>
             </>
           )}
@@ -232,7 +258,7 @@ export function Navbar() {
                 <ButtonLink href="/login" variant="outline">
                   Sign in
                 </ButtonLink>
-                <ButtonLink href="/signup">Get started</ButtonLink>
+                <ButtonLink href="/signup">Start free</ButtonLink>
               </div>
             )}
           </div>

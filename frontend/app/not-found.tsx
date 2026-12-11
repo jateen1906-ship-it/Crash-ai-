@@ -11,9 +11,11 @@ export default function NotFound() {
     <div className="relative flex flex-1 flex-col items-center justify-center overflow-hidden px-4 py-28 text-center">
       <div aria-hidden className="bg-grid mask-fade pointer-events-none absolute inset-0" />
       <div className="relative">
-        <p className="font-mono text-sm font-medium tracking-[0.16em] text-brand-300">404</p>
-        <h1 className="mt-3 text-4xl font-semibold tracking-[-0.035em] text-white sm:text-5xl">Page not found</h1>
-        <p className="mx-auto mt-4 max-w-md text-slate-400">The page you&apos;re looking for doesn&apos;t exist or has been moved.</p>
+        <p className="font-mono text-sm text-slate-500">404</p>
+        <h1 className="mt-4 font-display text-[2.75rem] leading-none tracking-[-0.01em] text-white sm:text-[3.5rem]">
+          Nothing <span className="italic text-ember-300">here.</span>
+        </h1>
+        <p className="mx-auto mt-5 max-w-md text-slate-400">The link may be old, or the page has moved.</p>
         <div className="mt-9 flex justify-center gap-3">
           <ButtonLink href="/">Go home</ButtonLink>
           <ButtonLink href="/dashboard" variant="secondary">

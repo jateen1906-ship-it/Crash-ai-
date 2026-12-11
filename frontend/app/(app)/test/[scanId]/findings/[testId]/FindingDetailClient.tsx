@@ -126,7 +126,7 @@ function FindingDetail({ scanId, testId }: { scanId: string; testId: string }) {
           <SeverityBadge severity={data.severity} />
           {category && <Badge>{categoryName(category)}</Badge>}
         </div>
-        <h1 className="mt-3 text-xl font-semibold tracking-tight text-white sm:text-2xl">{attackPattern || data.test_id}</h1>
+        <h1 className="mt-3 font-display text-[2rem] leading-[1.08] tracking-[-0.01em] text-white sm:text-[2.5rem]">{attackPattern || data.test_id}</h1>
         <p className="mt-1 text-sm text-slate-500">
           <span className="font-mono">{data.test_id}</span> · {Math.round(data.confidence * 100)}% confidence ·{" "}
           {evaluationMethodLabel(data.evaluation_method)}

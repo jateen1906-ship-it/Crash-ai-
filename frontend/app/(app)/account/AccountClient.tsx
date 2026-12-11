@@ -308,8 +308,8 @@ function CheckoutBanner() {
 
   if (!success) return null;
   return user?.plan === "pro" ? (
-    <Alert tone="success" title="Welcome to Pro!">
-      Your subscription is active. Deep scans and higher limits are unlocked.
+    <Alert tone="success" title="You're on Pro.">
+      Your subscription is active. Deep scans and the higher monthly limit are on now.
     </Alert>
   ) : (
     <Alert tone="info" title="Payment received">

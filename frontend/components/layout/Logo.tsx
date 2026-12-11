@@ -21,12 +21,12 @@ export function LogoMark({ className, glyphClassName }: { className?: string; gl
   return (
     <span
       className={cn(
-        "flex h-8 w-8 items-center justify-center rounded-[9px] bg-gradient-to-b from-brand-400 to-brand-600 text-white",
-        "shadow-[inset_0_1px_0_0_rgb(255_255_255/0.3),0_6px_16px_-6px_rgb(59_124_255/0.8)]",
+        "flex h-8 w-8 items-center justify-center rounded-[9px] bg-gradient-to-b from-ember-400 to-ember-600 text-ink-950",
+        "shadow-[inset_0_1px_0_0_rgb(255_255_255/0.35),inset_0_-1px_0_0_rgb(0_0_0/0.2)]",
         className,
       )}
     >
-      <LogoGlyph className={cn("h-[18px] w-[18px]", glyphClassName)} />
+      <LogoGlyph className={cn("h-[18px] w-[18px] [&_path]:stroke-[2.1]", glyphClassName)} />
     </span>
   );
 }
@@ -35,7 +35,7 @@ export function Logo({ href = "/" }: { href?: string }) {
   return (
     <Link href={href} className="group inline-flex items-center gap-2.5 rounded-lg" aria-label="CrashAI home">
       <LogoMark />
-      <span className="text-[17px] font-semibold tracking-[-0.02em] text-white">CrashAI</span>
+      <span className="text-[17px] font-semibold tracking-[-0.015em] text-white">CrashAI</span>
     </Link>
   );
 }

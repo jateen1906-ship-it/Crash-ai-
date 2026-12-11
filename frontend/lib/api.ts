@@ -179,7 +179,7 @@ async function requestOnce<T>(endpoint: string, options: RequestOptions = {}): P
   return (await response.json()) as T;
 }
 
-export function errorMessage(err: unknown, fallback = "Something went wrong. Please try again."): string {
+export function errorMessage(err: unknown, fallback = "That request failed. Please try again."): string {
   if (err instanceof ApiClientError) return err.message;
   if (err instanceof Error && err.message) return err.message;
   return fallback;

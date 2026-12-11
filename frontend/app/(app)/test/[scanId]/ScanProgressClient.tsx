@@ -155,7 +155,7 @@ function ScanProgress({ scanId }: { scanId: string }) {
 
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight text-white">{target}</h1>
+          <h1 className="font-display text-[2.25rem] leading-[1.08] tracking-[-0.01em] text-white">{target}</h1>
           <p className="mt-1 text-sm text-slate-400">
             {scan.scan_mode.charAt(0).toUpperCase() + scan.scan_mode.slice(1)} scan
             {scan.categories?.length ? ` · ${scan.categories.map(categoryName).join(", ")}` : " · All categories"}
@@ -227,7 +227,7 @@ function ScanProgress({ scanId }: { scanId: string }) {
             <div className="min-w-0">
               <h2 className="text-lg font-semibold text-white">The scan couldn&apos;t finish</h2>
               <p className="mt-1 break-words text-sm text-slate-400">
-                {scan.error || "Something went wrong while running the tests."}
+                {scan.error || "The scan stopped before it could finish."}
               </p>
               {scan.target_type === "custom" && (
                 <p className="mt-3 text-sm text-slate-500">
