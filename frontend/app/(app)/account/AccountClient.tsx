@@ -85,7 +85,13 @@ function BillingSection() {
       <CardHeader
         icon={<CreditCard className="h-4 w-4" />}
         title="Plan & billing"
-        description={isPro ? "Manage your subscription, payment method and invoices." : "You're on the Free plan."}
+        description={
+          isPro && !user?.subscription_status
+            ? "Pro is on for your account, free of charge."
+            : isPro
+              ? "Manage your subscription, payment method and invoices."
+              : "You're on the Free plan."
+        }
         action={
           <Badge tone={isPro ? "brand" : "slate"}>
             {usage?.plan.name ?? (isPro ? "Pro" : "Free")}
@@ -101,7 +107,7 @@ function BillingSection() {
       <div className="mt-5 grid gap-4 md:grid-cols-[1fr_auto] md:items-end">
         {usage && <UsageCard usage={usage} className="bg-transparent" showUpgrade={false} />}
         <div className="flex flex-col gap-2">
-          {isPro ? (
+          {isPro && !user?.subscription_status ? null : isPro ? (
             <Button onClick={openPortal} isLoading={busy} variant="secondary">
               Manage subscription
             </Button>
@@ -263,7 +269,7 @@ function DangerZone() {
         description={
           <>
             This permanently deletes <span className="text-slate-200">{user?.email}</span>, every scan and report.
-            {user?.plan === "pro" && " Your Pro subscription will be cancelled immediately."}
+            {user?.plan === "pro" && user?.subscription_status && " Your Pro subscription will be cancelled immediately."}
           </>
         }
         confirmLabel="Delete my account"

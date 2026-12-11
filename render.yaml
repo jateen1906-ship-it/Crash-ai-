@@ -48,3 +48,5 @@ services:
       # Error tracking (optional): the DSN of a free sentry.io project.
       - key: SENTRY_DSN
         sync: false
+      - key: CRASHAI_PRO_EMAILS
+        sync: false

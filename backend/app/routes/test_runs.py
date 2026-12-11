@@ -9,6 +9,7 @@ from typing import Any
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response, status
 from sqlalchemy import func, select
 
+from backend.app.services.accounts import effective_plan_id
 from backend.app.core.plans import current_period, get_plan
 from backend.app.core.rate_limit import scan_create_limiter
 from backend.app.db.database import get_db_session
@@ -161,7 +162,7 @@ async def _queue_position(record: ScanRecord) -> int | None:
 # Plan enforcement
 # ---------------------------------------------------------------------------
 async def _enforce_plan_limits(user: UserRecord, request: CrashTestRequest) -> None:
-    plan = get_plan(user.plan)
+    plan = get_plan(effective_plan_id(user))
 
     if request.scan_mode not in plan.allowed_modes:
         raise HTTPException(

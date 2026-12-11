@@ -113,6 +113,13 @@ export function PricingClient() {
   };
 
   const proCta = () => {
+    if (status === "authenticated" && isPro && !user?.subscription_status) {
+      return (
+        <Button className="w-full" variant="secondary" size="lg" disabled>
+          You&apos;re on Pro
+        </Button>
+      );
+    }
     if (status === "authenticated" && isPro) {
       return (
         <Button className="w-full" variant="secondary" size="lg" onClick={upgrade} isLoading={busy}>

@@ -160,6 +160,11 @@ def resend_api_key() -> str:
     return env_str("RESEND_API_KEY")
 
 
+def pro_emails() -> set[str]:
+    """Accounts given Pro for free (comma-separated emails in CRASHAI_PRO_EMAILS)."""
+    return {e.lower() for e in env_list("CRASHAI_PRO_EMAILS")}
+
+
 def brevo_api_key() -> str:
     return env_str("BREVO_API_KEY")
 
