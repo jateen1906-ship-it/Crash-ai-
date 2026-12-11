@@ -85,3 +85,46 @@ def test_reset_validates_new_password(monkeypatch):
     client.post("/api/v1/auth/forgot-password", json={"email": "weak@example.com"})
     resp = client.post("/api/v1/auth/reset-password", json={"token": _token_from(sent[-1]["link"]), "new_password": "short"})
     assert resp.status_code == 422
+
+
+def test_brevo_is_used_without_a_domain(monkeypatch):
+    """With BREVO_API_KEY set, mail goes to Brevo's API with the verified sender split into name and address."""
+    import asyncio
+
+    from backend.app.core import settings
+
+    monkeypatch.delenv("RESEND_API_KEY", raising=False)
+    monkeypatch.setenv("BREVO_API_KEY", "xkeysib-test")
+    monkeypatch.setenv("CRASHAI_EMAIL_FROM", "CrashAI <owner@example.test>")
+    assert settings.email_provider() == "brevo"
+    assert email_service.parse_sender("owner@example.test") == ("CrashAI", "owner@example.test")
+
+    calls: list[dict] = []
+
+    class FakeResponse:
+        status_code = 201
+        text = '{"messageId":"<x>"}'
+
+    class FakeClient:
+        def __init__(self, *args, **kwargs):
+            pass
+
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *exc):
+            return False
+
+        async def post(self, url, headers=None, json=None):
+            calls.append({"url": url, "headers": headers, "json": json})
+            return FakeResponse()
+
+    monkeypatch.setattr(email_service.httpx, "AsyncClient", FakeClient)
+    ok = asyncio.run(email_service.send_password_reset("user@example.com", "https://site.test/reset-password?token=t", 30))
+    assert ok
+    call = calls[0]
+    assert call["url"] == email_service.BREVO_URL
+    assert call["headers"]["api-key"] == "xkeysib-test"
+    assert call["json"]["sender"] == {"name": "CrashAI", "email": "owner@example.test"}
+    assert call["json"]["to"] == [{"email": "user@example.com"}]
+    assert "reset-password?token=t" in call["json"]["textContent"]

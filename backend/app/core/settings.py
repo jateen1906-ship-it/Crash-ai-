@@ -160,13 +160,32 @@ def resend_api_key() -> str:
     return env_str("RESEND_API_KEY")
 
 
+def brevo_api_key() -> str:
+    return env_str("BREVO_API_KEY")
+
+
 def email_from() -> str:
-    """Sender for account emails, e.g. ``CrashAI <no-reply@your-domain.com>`` (a domain verified in Resend)."""
+    """Sender for account emails, e.g. ``CrashAI <you@gmail.com>``.
+
+    With Brevo this must be a sender address verified in Brevo; with Resend, an
+    address on a domain verified in Resend.
+    """
     return env_str("CRASHAI_EMAIL_FROM")
 
 
+def email_provider() -> str:
+    """``brevo`` or ``resend`` (Brevo wins if both keys are set), or ``""`` when email is off."""
+    if not email_from():
+        return ""
+    if brevo_api_key():
+        return "brevo"
+    if resend_api_key():
+        return "resend"
+    return ""
+
+
 def email_enabled() -> bool:
-    return bool(resend_api_key() and email_from())
+    return email_provider() != ""
 
 
 def sentry_dsn() -> str:

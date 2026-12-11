@@ -112,12 +112,19 @@ Probes:
 
 ### Email (password reset)
 
-Password reset sends a single-use link that expires after 30 minutes. It's off until both variables are set, and the "Forgot password?" link only appears once it's on.
+Password reset sends a single-use link that expires after 30 minutes. It's off until a provider key and a sender are set, and the "Forgot password?" link only appears once it's on.
 
-1. Create a free account at [resend.com](https://resend.com) and verify a domain you own (Resend asks for a few DNS records).
-2. Create an API key and set `RESEND_API_KEY`.
-3. Set `CRASHAI_EMAIL_FROM` to a sender on that domain, e.g. `CrashAI <no-reply@your-domain.com>`.
-4. Make sure `CRASHAI_FRONTEND_URL` is your public site URL, because the reset link points there.
+**Brevo (no domain needed, free up to 300 emails a day):**
+1. Create a free account at [brevo.com](https://www.brevo.com).
+2. Under Senders, add and verify the address mail should come from (Brevo emails it a confirmation link).
+3. Under SMTP & API → API keys, create a key and set it as `BREVO_API_KEY`.
+4. Set `CRASHAI_EMAIL_FROM` to that verified sender, e.g. `CrashAI <you@gmail.com>`.
+
+Mail sent from a free address such as Gmail through another service is more likely to land in spam. Moving to your own domain later fixes that.
+
+**Resend (needs a domain you own):** verify the domain at [resend.com](https://resend.com), set `RESEND_API_KEY`, and set `CRASHAI_EMAIL_FROM` to an address on that domain. If both keys are set, Brevo is used.
+
+Either way, make sure `CRASHAI_FRONTEND_URL` is your public site URL, because the reset link points there.
 
 ### Monitoring
 

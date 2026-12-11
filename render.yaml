@@ -36,8 +36,11 @@ services:
         value: "5"
       - key: GEMINI_ENABLED
         value: "false"
-      # Password reset emails (optional): an API key from resend.com and a sender on a
-      # domain you've verified there, e.g. "CrashAI <no-reply@your-domain.com>".
+      # Password reset emails (optional). Either a Brevo API key (no domain needed; the
+      # sender only has to be verified in Brevo) or a Resend key (sender on a verified
+      # domain). CRASHAI_EMAIL_FROM is the sender, e.g. "CrashAI <you@gmail.com>".
+      - key: BREVO_API_KEY
+        sync: false
       - key: RESEND_API_KEY
         sync: false
       - key: CRASHAI_EMAIL_FROM
