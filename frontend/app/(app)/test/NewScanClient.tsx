@@ -127,7 +127,7 @@ function NewScanForm() {
   const [reloadKey, setReloadKey] = useState(0);
   const [prefillNote, setPrefillNote] = useState<string | null>(null);
 
-  const [agentId, setAgentId] = useState("moderate");
+  const [agentId, setAgentId] = useState("custom");
   const [mode, setMode] = useState<ScanMode>("standard");
   const [categories, setCategories] = useState<TestCategory[]>([]);
 
@@ -392,8 +392,14 @@ function NewScanForm() {
         {/* Step 1: target */}
         <section aria-labelledby="step-target">
           <StepTitle n={1} title="Target agent" />
+          <p className="-mt-2 mb-4 text-sm text-slate-400">
+            Connect the agent you want to test. The three practice targets are built in, so you can see how a report looks before
+            connecting yours.
+          </p>
           <div role="radiogroup" id="step-target" aria-label="Target agent" className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-            {agents.map((agent) => {
+            {[...agents]
+              .sort((a, b) => Number(b.id === "custom") - Number(a.id === "custom"))
+              .map((agent) => {
               const custom = agent.type === "custom" || agent.id === "custom";
               return (
                 <OptionCard
@@ -417,7 +423,7 @@ function NewScanForm() {
                   </span>
                   <span className="mt-1 text-sm leading-relaxed text-slate-400">{agent.description}</span>
                   <span className="mt-auto pt-3">
-                    <Badge tone={custom ? "brand" : "slate"}>{custom ? "HTTPS endpoint" : "Built-in demo"}</Badge>
+                    <Badge tone={custom ? "brand" : "slate"}>{custom ? "HTTPS endpoint" : "Practice target"}</Badge>
                   </span>
                 </OptionCard>
               );
