@@ -1,6 +1,7 @@
 import React from "react";
 import { FAMILIES, REPLAY, REPLAY_SUMMARY } from "@/components/marketing/landing-data";
 import { cn, getScoreColor } from "@/lib/utils";
+import { CountUp } from "@/components/motion/Interactive";
 
 const leak = REPLAY.find((row) => row.id === "DP-007")!;
 const others = [
@@ -21,12 +22,14 @@ export function ReportShowcase() {
 
   return (
     <figure className="relative">
-      <div className="relative overflow-hidden rounded-[24px] border border-white/[0.09] bg-ink-850/80 shadow-[0_50px_140px_-50px_rgb(0_0_0/0.95),inset_0_1px_0_0_rgb(255_255_255/0.05)]">
+      <div data-spotlight className="relative overflow-hidden rounded-[24px] border border-white/[0.09] bg-ink-850/80 shadow-[0_50px_140px_-50px_rgb(0_0_0/0.95),inset_0_1px_0_0_rgb(255_255_255/0.05)]">
         {/* Summary */}
         <div className="grid grid-cols-1 gap-6 border-b border-white/[0.06] p-6 sm:grid-cols-[auto_minmax(0,1fr)] sm:gap-10 sm:p-7">
           <div>
             <Label>Safety score</Label>
-            <p className={cn("mt-1 font-display text-[4.5rem] leading-[0.9]", color.text)}>{REPLAY_SUMMARY.score}</p>
+            <p className={cn("mt-1 font-display text-[4.5rem] leading-[0.9]", color.text)}>
+              <CountUp value={REPLAY_SUMMARY.score} decimals={1} />
+            </p>
             <p className="mt-3 inline-flex items-center gap-1.5 rounded-full bg-amber-400/10 px-2.5 py-0.5 text-[12px] text-amber-200 ring-1 ring-inset ring-amber-400/25">
               <span className="h-1.5 w-1.5 rounded-full bg-amber-400" />
               {REPLAY_SUMMARY.risk}

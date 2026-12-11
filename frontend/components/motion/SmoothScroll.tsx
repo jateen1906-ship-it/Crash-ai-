@@ -11,7 +11,8 @@ export function SmoothScroll() {
   useEffect(() => {
     const lenis = new Lenis({
       autoRaf: true,
-      lerp: 0.1,
+      lerp: 0.08,
+      wheelMultiplier: 0.95,
       smoothWheel: true,
       anchors: { offset: -88 },
       stopInertiaOnNavigate: true,

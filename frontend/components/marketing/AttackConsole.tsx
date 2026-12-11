@@ -98,8 +98,10 @@ export function AttackConsole({ className }: { className?: string }) {
       <div
         ref={frameRef}
         aria-hidden
+        data-spotlight
         className="console-frame relative overflow-hidden rounded-[22px] border border-white/[0.09] bg-ink-850/80 shadow-[0_50px_140px_-40px_rgb(0_0_0/0.95),inset_0_1px_0_0_rgb(255_255_255/0.06)] backdrop-blur-xl"
       >
+        <div aria-hidden className="beam" />
         {/* Title bar */}
         <div className="relative flex h-12 items-center gap-3 border-b border-white/[0.06] px-4 sm:px-5">
           <span className="relative flex h-2 w-2">

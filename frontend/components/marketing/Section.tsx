@@ -1,5 +1,6 @@
 import React from "react";
 import { cn } from "@/lib/utils";
+import { SplitWords, wordCount } from "@/components/motion/Split";
 
 /** Full-width page section with a centred content column. */
 export function Section({
@@ -41,20 +42,36 @@ export function Heading({
   className?: string;
   size?: "lg" | "xl";
 }) {
+  const splittable = typeof title === "string" && (aside === undefined || typeof aside === "string");
+  const headingClass = cn(
+    size === "xl" ? "text-[2.75rem] sm:text-[4rem] lg:text-[4.75rem]" : "text-[2.5rem] sm:text-[3.4rem] lg:text-[3.9rem]",
+    // After the size classes: tailwind-merge drops a leading-* that comes before a text-* size.
+    "text-balance font-display leading-[1.04] tracking-[-0.015em] text-white",
+  );
+
   return (
     <div className={cn("max-w-3xl", className)}>
-      <h2
-        id={id}
-        data-reveal
-        className={cn(
-          size === "xl" ? "text-[2.75rem] sm:text-[4rem] lg:text-[4.75rem]" : "text-[2.5rem] sm:text-[3.4rem] lg:text-[3.9rem]",
-          // After the size classes: tailwind-merge drops a leading-* that comes before a text-* size.
-          "text-balance font-display leading-[1.04] tracking-[-0.015em] text-white",
-        )}
-      >
-        {title}
-        {aside && <span className="text-slate-500"> {aside}</span>}
-      </h2>
+      {splittable ? (
+        // Words rise in one after another (see [data-reveal-split] in globals.css).
+        <h2 id={id} data-reveal-split className={headingClass}>
+          <span className="sr-only">
+            {title}
+            {aside ? ` ${aside}` : ""}
+          </span>
+          <SplitWords text={title as string} />
+          {aside && (
+            <span className="text-slate-500">
+              {" "}
+              <SplitWords text={aside as string} start={wordCount(title as string)} />
+            </span>
+          )}
+        </h2>
+      ) : (
+        <h2 id={id} data-reveal className={headingClass}>
+          {title}
+          {aside && <span className="text-slate-500"> {aside}</span>}
+        </h2>
+      )}
       {lead && (
         <p data-reveal style={{ "--d": 90 } as React.CSSProperties} className="mt-6 max-w-xl text-pretty text-[17px] leading-relaxed text-slate-400">
           {lead}

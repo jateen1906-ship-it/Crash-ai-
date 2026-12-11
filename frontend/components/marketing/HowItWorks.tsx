@@ -143,7 +143,7 @@ export function HowItWorks() {
       {/* Sticky visual on large screens */}
       <div aria-hidden className="hidden lg:block">
         <div className="sticky top-[max(6.5rem,calc(50vh-18rem))]">
-          <div className="relative h-[33rem] overflow-hidden rounded-[28px] border border-white/[0.08] bg-ink-850/70 shadow-[inset_0_1px_0_0_rgb(255_255_255/0.05)]">
+          <div data-spotlight className="relative h-[33rem] overflow-hidden rounded-[28px] border border-white/[0.08] bg-ink-850/70 shadow-[inset_0_1px_0_0_rgb(255_255_255/0.05)]">
             <div className="bg-grid absolute inset-0 [mask-image:radial-gradient(75%_65%_at_50%_55%,#000,transparent)]" />
             {STEPS.map((step, i) => (
               <div

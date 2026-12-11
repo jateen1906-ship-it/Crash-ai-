@@ -1,3 +1,4 @@
+import React from "react";
 import Link from "next/link";
 import { Logo } from "@/components/layout/Logo";
 import { SUPPORT_EMAIL } from "@/lib/constants";
@@ -71,9 +72,14 @@ export function Footer() {
 
       <p
         aria-hidden
+        data-reveal-split
         className="footer-mark pointer-events-none mx-auto mt-6 max-w-6xl select-none px-3 font-display leading-[0.8] tracking-[-0.045em] sm:px-6"
       >
-        CrashAI
+        {Array.from("CrashAI").map((char, i) => (
+          <span key={i} className="sw fm-char" style={{ "--wi": i } as React.CSSProperties}>
+            {char}
+          </span>
+        ))}
       </p>
     </footer>
   );

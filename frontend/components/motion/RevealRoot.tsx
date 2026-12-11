@@ -3,7 +3,8 @@
 import { useEffect } from "react";
 import { usePathname } from "next/navigation";
 
-const SELECTOR = "[data-reveal]:not([data-shown]), [data-reveal-line]:not([data-shown])";
+const SELECTOR =
+  "[data-reveal]:not([data-shown]), [data-reveal-line]:not([data-shown]), [data-reveal-split]:not([data-shown])";
 
 /**
  * Reveals elements marked with `data-reveal` or `data-reveal-line` the first time they scroll into view.

@@ -1,5 +1,6 @@
 import React from "react";
 import { FAMILIES } from "@/components/marketing/landing-data";
+import { CountUp } from "@/components/motion/Interactive";
 
 const delay = (ms: number) => ({ "--d": ms }) as React.CSSProperties;
 
@@ -18,7 +19,7 @@ export function AttackFamilies() {
             }}
           />
           <div
-            data-reveal
+            data-reveal="left"
             style={delay(120 + i * 80)}
             className="relative grid grid-cols-1 gap-5 py-10 sm:py-12 lg:grid-cols-[64px_minmax(0,0.85fr)_minmax(0,1.25fr)_150px] lg:gap-10"
           >
@@ -30,14 +31,14 @@ export function AttackFamilies() {
               />
               0{i + 1}
             </p>
-            <h3 className="text-balance font-display text-[2.4rem] leading-[0.98] tracking-[-0.01em] text-white sm:text-[3.1rem]">
+            <h3 className="text-balance font-display text-[2.4rem] leading-[0.98] tracking-[-0.01em] text-white transition-transform duration-700 ease-[cubic-bezier(0.16,1,0.3,1)] group-hover:translate-x-2 sm:text-[3.1rem]">
               {family.name}
             </h3>
             <div>
               <p className="max-w-xl text-pretty text-[16px] leading-relaxed text-slate-400">{family.description}</p>
               <ul className="mt-5 space-y-2">
-                {family.examples.map((example) => (
-                  <li key={example} className="flex gap-3 font-mono text-[12.5px] leading-relaxed text-slate-300">
+                {family.examples.map((example, j) => (
+                  <li key={example} data-reveal style={delay(320 + j * 110)} className="flex gap-3 font-mono text-[12.5px] leading-relaxed text-slate-300">
                     <span aria-hidden className="select-none" style={{ color: family.accent }}>
                       &gt;
                     </span>
@@ -48,7 +49,7 @@ export function AttackFamilies() {
             </div>
             <div className="flex items-baseline gap-3 lg:block lg:text-right">
               <p className="font-display text-[3.4rem] leading-none" style={{ color: family.accent }}>
-                {family.deep}
+                <CountUp value={family.deep} duration={1400} />
               </p>
               <p className="text-[12.5px] text-slate-500 lg:mt-2">attacks in a deep scan</p>
             </div>

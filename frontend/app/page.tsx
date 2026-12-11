@@ -6,13 +6,17 @@ import { AttackFamilies } from "@/components/marketing/AttackFamilies";
 import { AttackTicker } from "@/components/marketing/AttackTicker";
 import { Faq } from "@/components/marketing/Faq";
 import { HeroActions } from "@/components/marketing/HeroActions";
+import { HeroIntercept } from "@/components/marketing/HeroIntercept";
 import { HeroLight } from "@/components/marketing/HeroLight";
+import { HeroSparks } from "@/components/marketing/HeroSparks";
 import { HowItWorks } from "@/components/marketing/HowItWorks";
 import { FAQS } from "@/components/marketing/landing-data";
 import { ReportShowcase } from "@/components/marketing/ReportShowcase";
 import { ScrollWords } from "@/components/marketing/ScrollWords";
 import { Heading, Section } from "@/components/marketing/Section";
+import { PointerSpotlight, Tilt } from "@/components/motion/Interactive";
 import { SmoothScroll } from "@/components/motion/SmoothScroll";
+import { SplitWords } from "@/components/motion/Split";
 import { APP_NAME, SITE_DESCRIPTION, SITE_URL, SUPPORT_EMAIL } from "@/lib/constants";
 import { cn } from "@/lib/utils";
 
@@ -89,6 +93,8 @@ export default function LandingPage() {
     <>
       <JsonLd />
       <SmoothScroll />
+      <PointerSpotlight />
+      <div aria-hidden className="scroll-progress" />
 
       {/* Hero */}
       <section aria-labelledby="hero-title" className="relative -mt-16 overflow-hidden pt-16">
@@ -96,40 +102,50 @@ export default function LandingPage() {
           <div className="scroll-drift absolute inset-0">
             <HeroLight />
           </div>
+          <HeroSparks className="absolute inset-0 h-full w-full" />
         </div>
         <div className="relative mx-auto max-w-6xl px-5 sm:px-8">
-          <div className="pb-16 pt-16 sm:pb-20 sm:pt-24 lg:pt-32">
+          <div className="hero-exit pb-16 pt-12 sm:pb-20 sm:pt-20 lg:pt-24">
+            <HeroIntercept />
             <h1
               id="hero-title"
-              className="max-w-[15ch] font-display text-[3.5rem] leading-[0.94] tracking-[-0.02em] text-white sm:max-w-none sm:text-[5.4rem] lg:text-[7rem]"
+              className="mt-9 max-w-[15ch] font-display text-[3.5rem] leading-[0.94] tracking-[-0.02em] text-white sm:max-w-none sm:text-[5.4rem] lg:text-[7rem]"
             >
               {HEADLINE.map((w, i) => (
                 <React.Fragment key={w.word}>
                   {w.breakBefore && <br className="hidden sm:block" />}
                   <span className="word-mask">
-                    <span className={cn("word-rise", w.accent && "italic text-ember-300")} style={{ "--i": i } as React.CSSProperties}>
+                    <span
+                      className={cn("word-rise", w.accent && "sheen italic text-ember-300")}
+                      data-text={w.accent ? w.word : undefined}
+                      style={{ "--i": i } as React.CSSProperties}
+                    >
                       {w.word}
                     </span>
                   </span>{" "}
                 </React.Fragment>
               ))}
             </h1>
-            <p className="load-rise mt-8 max-w-[36rem] text-pretty text-[17px] leading-relaxed text-slate-300 sm:text-[19px]" style={d(460)}>
+            <p className="load-rise mt-8 max-w-[36rem] text-pretty text-[17px] leading-relaxed text-slate-300 sm:text-[19px]" style={d(560)}>
               CrashAI sends your agent the messages strangers will eventually try: injected instructions, fake admin notes, role-play
               jailbreaks, polite requests for its system prompt. Then it shows you every reply that gave something away, and what to
               change.
             </p>
-            <div className="load-rise mt-10" style={d(580)}>
+            <div className="load-rise mt-10" style={d(700)}>
               <HeroActions />
             </div>
-            <p className="load-rise mt-6 text-[13px] text-slate-500" style={d(680)}>
+            <p className="load-rise mt-6 flex items-center gap-2 text-[13px] text-slate-500" style={d(820)}>
+              <span aria-hidden className="h-1 w-1 rounded-full bg-emerald-400/80" />
               10 free scans a month. No card needed.
             </p>
           </div>
 
           <div className="scroll-tilt pb-20 sm:pb-28">
-            <div className="load-rise" style={d(780)}>
-              <AttackConsole />
+            <div className="load-rise-console relative" style={d(900)}>
+              <div aria-hidden className="console-glow" />
+              <Tilt max={2.6}>
+                <AttackConsole />
+              </Tilt>
             </div>
           </div>
         </div>
@@ -174,8 +190,8 @@ export default function LandingPage() {
       {/* Attack families */}
       <section id="attacks" aria-labelledby="attacks-title" className="relative scroll-mt-20 overflow-hidden">
         <div aria-hidden className="pointer-events-none absolute inset-0">
-          <div className="absolute -left-48 top-[38%] h-[30rem] w-[30rem] rounded-full bg-[#b49cff]/[0.06] blur-[130px]" />
-          <div className="absolute -right-48 top-[58%] h-[30rem] w-[30rem] rounded-full bg-[#f0c35a]/[0.05] blur-[130px]" />
+          <div className="parallax-y absolute -left-48 top-[38%] h-[30rem] w-[30rem] rounded-full bg-[#b49cff]/[0.08] blur-[130px]" />
+          <div className="parallax-y absolute -right-48 top-[58%] h-[30rem] w-[30rem] rounded-full bg-[#f0c35a]/[0.06] blur-[130px]" />
         </div>
         <div className="relative mx-auto max-w-6xl px-5 py-24 sm:px-8 sm:py-32">
           <Heading
@@ -236,13 +252,18 @@ export default function LandingPage() {
       {/* Closing call to action */}
       <section aria-labelledby="cta-title" className="relative overflow-hidden">
         <HeroLight variant="cta" />
+        <HeroSparks className="absolute inset-0 h-full w-full" density={0.55} />
         <div className="relative mx-auto max-w-6xl px-5 pb-32 pt-16 sm:px-8 sm:pb-44 sm:pt-24">
           <h2
             id="cta-title"
-            data-reveal
+            data-reveal-split
             className="max-w-[17ch] text-balance font-display text-[3rem] leading-[0.98] tracking-[-0.02em] text-white sm:text-[4.6rem] lg:text-[5.6rem]"
           >
-            Find out what your agent says <span className="italic text-ember-300">to strangers.</span>
+            <span className="sr-only">Find out what your agent says to strangers.</span>
+            <SplitWords text="Find out what your agent says" />{" "}
+            <span className="italic text-ember-300">
+              <SplitWords text="to strangers." start={6} className="sheen" />
+            </span>
           </h2>
           <div className="mt-12 flex flex-col gap-8 sm:flex-row sm:items-end sm:justify-between">
             <p data-reveal style={d(90)} className="max-w-md text-[17px] leading-relaxed text-slate-300">

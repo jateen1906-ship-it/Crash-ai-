@@ -136,12 +136,20 @@ export function Navbar() {
   }
 
   // Transparent over the top of the page, solid once the page scrolls under it.
+  // It also slides out of the way while reading down the page and returns on the way back up.
   const [scrolled, setScrolled] = useState(false);
+  const [tucked, setTucked] = useState(false);
   useEffect(() => {
     let frame = 0;
+    let lastY = window.scrollY;
     const update = () => {
       frame = 0;
-      setScrolled(window.scrollY > 8);
+      const y = window.scrollY;
+      setScrolled(y > 8);
+      if (Math.abs(y - lastY) > 6) {
+        setTucked(y > lastY && y > 320);
+        lastY = y;
+      }
     };
     const onScroll = () => {
       if (!frame) frame = requestAnimationFrame(update);
@@ -154,12 +162,14 @@ export function Navbar() {
     };
   }, []);
   const solid = scrolled || mobileOpen;
+  const hidden = tucked && !mobileOpen;
 
   return (
     <header
       className={cn(
-        "no-print sticky top-0 z-40 border-b transition-[background-color,border-color,backdrop-filter] duration-300",
+        "nav-in no-print sticky top-0 z-40 border-b transition-[translate,background-color,border-color,backdrop-filter] duration-500 ease-[cubic-bezier(0.16,1,0.3,1)]",
         solid ? "border-white/[0.07] bg-ink-900/72 backdrop-blur-xl" : "border-transparent bg-transparent",
+        hidden && "-translate-y-full",
       )}
     >
       <nav className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-4 px-4 sm:px-6" aria-label="Main">
