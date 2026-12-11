@@ -220,6 +220,25 @@ class ScanRepository:
             return list(res.scalars().all()), int(total or 0)
 
     @staticmethod
+    async def previous_completed_scans(user_id: str, agent_id: str, before: datetime, limit: int = 25) -> list[ScanRecord]:
+        """Completed scans of the same agent id made before ``before``, newest first."""
+        async with get_db_session() as session:
+            stmt = (
+                select(ScanRecord)
+                .where(
+                    ScanRecord.user_id == user_id,
+                    ScanRecord.agent_id == agent_id,
+                    ScanRecord.status == "completed",
+                    ScanRecord.deleted_at.is_(None),
+                    ScanRecord.created_at < before,
+                )
+                .order_by(desc(ScanRecord.created_at))
+                .limit(limit)
+            )
+            res = await session.execute(stmt)
+            return list(res.scalars().all())
+
+    @staticmethod
     async def count_user_scans(
         user_id: str,
         statuses: Sequence[str],

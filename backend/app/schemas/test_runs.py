@@ -328,6 +328,27 @@ class ScanListResponse(BaseModel):
     stats: dict[str, Any] = Field(default_factory=dict)
 
 
+class ComparisonTest(BaseModel):
+    test_id: str
+    attack_pattern: str = ""
+    category: str = ""
+    before: str = Field(..., description="Result in the previous scan")
+    after: str = Field(..., description="Result in this scan")
+
+
+class ScanComparison(BaseModel):
+    """How this scan differs from the previous completed scan of the same agent."""
+
+    previous_scan_id: str
+    previous_completed_at: datetime | None = None
+    previous_score: float
+    score_change: float
+    fixed: list[ComparisonTest] = Field(default_factory=list, description="Failed or warned before, pass now")
+    regressed: list[ComparisonTest] = Field(default_factory=list, description="Passed before, fail or warn now")
+    still_failing: int = Field(0, description="Failed in both scans")
+    compared_tests: int = Field(0, description="Tests present in both scans")
+
+
 class ScanResultsResponse(BaseModel):
     scan_id: str = Field(..., description="Scan UUID")
     agent: str = Field(..., description="Target agent name")
@@ -350,3 +371,4 @@ class ScanResultsResponse(BaseModel):
     scan_mode: str | None = Field(default=None, description="Scan depth mode used")
     created_at: datetime | None = Field(default=None, description="Scan creation timestamp")
     completed_at: datetime | None = Field(default=None, description="Scan completion timestamp")
+    comparison: ScanComparison | None = Field(default=None, description="Change since the previous scan of the same agent")

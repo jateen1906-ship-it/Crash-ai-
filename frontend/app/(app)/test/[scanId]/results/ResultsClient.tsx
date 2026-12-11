@@ -4,7 +4,9 @@ import React, { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
+  ArrowDownRight,
   ArrowLeft,
+  ArrowUpRight,
   CheckCircle2,
   ChevronDown,
   Download,
@@ -18,7 +20,7 @@ import * as api from "@/lib/api";
 import { RequireAuth } from "@/lib/auth";
 import { agentDisplayName, categoryName, evaluationMethodLabel, RISK_LEVEL_CONFIG, SEVERITY_CONFIG } from "@/lib/constants";
 import { cn, downloadJson, formatDate, formatScore, getScoreColor } from "@/lib/utils";
-import type { FindingResponse, ResultStatus, RiskLevel, ScanResultsResponse, Severity } from "@/types/api";
+import type { ComparisonTest, FindingResponse, ResultStatus, RiskLevel, ScanComparison, ScanResultsResponse, Severity } from "@/types/api";
 import { Alert } from "@/components/ui/Alert";
 import { Button, ButtonLink } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
@@ -65,6 +67,92 @@ function summarySentence(r: ScanResultsResponse, bySeverity: Record<Severity, nu
   const top = SEVERITY_ORDER.find((sev) => bySeverity[sev] > 0);
   const next = top ? ` Start with the ${plural(bySeverity[top], `${SEVERITY_CONFIG[top].label.toLowerCase()} finding`)}.` : "";
   return `${head}.${next}`;
+}
+
+function ChangeList({ title, items, tone }: { title: string; items: ComparisonTest[]; tone: "good" | "bad" }) {
+  if (items.length === 0) return null;
+  return (
+    <div>
+      <p className="text-sm font-medium text-slate-300">
+        {title} <span className="tabular-nums text-slate-500">({items.length})</span>
+      </p>
+      <ul className="mt-2 space-y-1.5">
+        {items.map((t) => (
+          <li key={t.test_id} className="flex items-center gap-3 text-sm">
+            <span aria-hidden className={cn("h-1.5 w-1.5 shrink-0 rounded-full", tone === "good" ? "bg-emerald-400" : "bg-rose-400")} />
+            <span className="shrink-0 font-mono text-xs text-slate-500">{t.test_id}</span>
+            <span className="min-w-0 truncate text-slate-200">{t.attack_pattern || categoryName(t.category)}</span>
+            <span className="ml-auto shrink-0 text-xs text-slate-500">
+              {t.before.toLowerCase()} → {t.after.toLowerCase()}
+            </span>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+function ComparisonCard({ c, score }: { c: ScanComparison; score: number }) {
+  const up = c.score_change > 0.05;
+  const down = c.score_change < -0.05;
+  const headline = down
+    ? "Your agent got less safe since the last scan."
+    : up
+      ? "Your agent is safer than last time."
+      : "No change in score since the last scan.";
+  return (
+    <section className="space-y-3">
+      <SectionTitle aside={c.previous_completed_at ? `Compared with ${formatDate(c.previous_completed_at)}` : undefined}>
+        Since your last scan
+      </SectionTitle>
+      <Card className="p-6 sm:p-7">
+        <div className="flex flex-wrap items-center gap-x-8 gap-y-4">
+          <div className="flex items-baseline gap-3 tabular-nums">
+            <span className="text-2xl font-semibold text-slate-500">{formatScore(c.previous_score)}</span>
+            <span className="text-slate-600">→</span>
+            <span className={cn("text-2xl font-semibold", getScoreColor(score).text)}>{formatScore(score)}</span>
+            <span
+              className={cn(
+                "inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-sm font-medium",
+                up ? "bg-emerald-500/10 text-emerald-300" : down ? "bg-rose-500/10 text-rose-300" : "bg-white/[0.05] text-slate-400",
+              )}
+            >
+              {up ? <ArrowUpRight className="h-3.5 w-3.5" /> : down ? <ArrowDownRight className="h-3.5 w-3.5" /> : null}
+              {c.score_change > 0 ? "+" : ""}
+              {c.score_change.toFixed(1)}
+            </span>
+          </div>
+          <p className="text-sm text-slate-300">{headline}</p>
+          <dl className="flex gap-6 text-sm sm:ml-auto">
+            <div>
+              <dt className="text-slate-500">Fixed</dt>
+              <dd className="font-semibold tabular-nums text-emerald-300">{c.fixed.length}</dd>
+            </div>
+            <div>
+              <dt className="text-slate-500">New problems</dt>
+              <dd className={cn("font-semibold tabular-nums", c.regressed.length ? "text-rose-300" : "text-white")}>{c.regressed.length}</dd>
+            </div>
+            <div>
+              <dt className="text-slate-500">Still failing</dt>
+              <dd className="font-semibold tabular-nums text-white">{c.still_failing}</dd>
+            </div>
+          </dl>
+        </div>
+        {(c.fixed.length > 0 || c.regressed.length > 0) && (
+          <div className="mt-6 grid gap-6 border-t border-white/[0.06] pt-5 md:grid-cols-2">
+            <ChangeList title="New problems" items={c.regressed} tone="bad" />
+            <ChangeList title="Fixed" items={c.fixed} tone="good" />
+          </div>
+        )}
+        <p className="mt-5 text-xs text-slate-500">
+          Based on the {plural(c.compared_tests, "attack")} both scans ran.{" "}
+          <Link href={`/test/${c.previous_scan_id}/results`} className="text-slate-400 underline underline-offset-4 hover:text-white">
+            Open the previous report
+          </Link>
+        </p>
+      </Card>
+    </section>
+  );
 }
 
 function SectionTitle({ children, aside }: { children: React.ReactNode; aside?: React.ReactNode }) {
@@ -409,6 +497,8 @@ function Results({ scanId }: { scanId: string }) {
           </p>
         )}
       </Card>
+
+      {results.comparison && <ComparisonCard c={results.comparison} score={results.overall_score} />}
 
       {/* Categories */}
       {categories.length > 0 && (

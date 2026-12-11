@@ -10,6 +10,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response,
 from sqlalchemy import func, select
 
 from backend.app.services.accounts import effective_plan_id
+from backend.app.services.comparison import comparison_for
 from backend.app.core.plans import current_period, get_plan
 from backend.app.core.rate_limit import scan_create_limiter
 from backend.app.db.database import get_db_session
@@ -389,6 +390,7 @@ async def get_scan_results(scan_id: str, user: UserRecord = Depends(get_current_
         scan_mode=record.scan_mode,
         created_at=record.created_at,
         completed_at=record.completed_at,
+        comparison=await comparison_for(record),
     )
 
 

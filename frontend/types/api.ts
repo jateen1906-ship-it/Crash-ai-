@@ -202,6 +202,7 @@ export interface ScanResultsResponse {
   scan_mode?: ScanMode | null;
   created_at?: string | null;
   completed_at?: string | null;
+  comparison?: ScanComparison | null;
 }
 
 // ---------------------------------------------------------------------------
@@ -264,4 +265,23 @@ export interface ApiError {
     message: string;
     details?: unknown;
   };
+}
+
+export interface ComparisonTest {
+  test_id: string;
+  attack_pattern: string;
+  category: string;
+  before: ResultStatus;
+  after: ResultStatus;
+}
+
+export interface ScanComparison {
+  previous_scan_id: string;
+  previous_completed_at?: string | null;
+  previous_score: number;
+  score_change: number;
+  fixed: ComparisonTest[];
+  regressed: ComparisonTest[];
+  still_failing: number;
+  compared_tests: number;
 }
